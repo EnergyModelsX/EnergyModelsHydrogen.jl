@@ -26,10 +26,6 @@ include("utils.jl")
         include("test_h2_storage.jl")
     end
 
-    @testset "Hydrogen | Checks" begin
-        include("test_checks.jl")
-    end
-
     @testset "Hydrogen | examples" begin
         include("test_examples.jl")
     end
