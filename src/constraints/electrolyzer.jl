@@ -102,7 +102,7 @@ end
         modeltype::EnergyModel,
     )
 
-Iterate through the individual time structures of a `AbstractElectrolyzer` node.
+Iterate through the individual time structures of an `AbstractElectrolyzer` node.
 
 In the case of `RepresentativePeriods`, additional constraints are calculated for the usage
 of the electrolyzer in representative periods through introducing the variable
@@ -160,9 +160,9 @@ end
 
 """
 In the case of `SimpleTimes`, the iterator function is at its lowest level. In this
-situation,the previous level is calculated using the function
-[`constraints_previous_usage`](@ref). The approach for calculating the
-constraints is depending on the types in the parameteric type
+situation, the previous level is calculated using the function
+[`constraints_previous_usage`](@ref). The approach for calculating the constraints is
+depending on the types in the parametric type
 [`PreviousPeriods`](@extref EnergyModelsBase.PreviousPeriods).
 """
 function constraints_usage_iterate(
@@ -190,7 +190,6 @@ end
         n::AbstractElectrolyzer,
         prev_pers::PreviousPeriods,
         elec_pers::ElecPeriods,
-        t::OperationalPeriod,
         modeltype::EnergyModel,
     )
 
@@ -217,7 +216,7 @@ function constraints_previous_usage(
 end
 """
 When the previous operational, representative, and strategic periods are `Nothing`, the
-# variable `elect_prev_use` is fixed to a value of 0.
+variable `elect_prev_use` is fixed to a value of 0.
 """
 function constraints_previous_usage(
     m,
@@ -231,9 +230,9 @@ function constraints_previous_usage(
 end
 """
 When the previous operational and representative periods are `Nothing` while the previous
-strategic period is given, then previous usage is given through the sum of the usage in
-all previous strategic periods after the stack replacement through the variable
-`prev_usage`.
+strategic period is given, then the previous usage is given through the sum of the usage
+in all previous strategic periods after the stack replacement through the variable
+`elect_prev_use_sp`.
 """
 function constraints_previous_usage(
     m,
@@ -248,8 +247,9 @@ function constraints_previous_usage(
     @constraint(m, m[:elect_prev_use][n, t] == m[:elect_prev_use_sp][n, t_inv])
 end
 """
-When the previous operational period is `Nothing` and the previous representative period an
-`AbstractRepresentativePeriod` then the time structure *does* include `RepresentativePeriods`.
+When the previous operational period is `Nothing` and the previous representative period is
+an `AbstractRepresentativePeriod` then the time structure *does* include
+`RepresentativePeriods`.
 
 The constraint then sums up the values from the previous representative period.
 """

@@ -9,17 +9,17 @@ additional check on the data.
 
 ## Checks
 - The field `cap` is required to be non-negative.
-- The value of the field `fixed_opex` is required to be non-negative and
+- The value of the field `opex_fixed` is required to be non-negative and
   accessible through a `StrategicPeriod` as outlined in the function
   [`EMB.check_fixed_opex()`](@extref EnergyModelsBase.check_fixed_opex).
 - The values of the dictionary `input` are required to be non-negative.
 - The values of the dictionary `output` are required to be non-negative.
 
 - The lower limit on capacity utilization is required to be non-negative while the upper
-  limit is required to be larger or equal than the lower limit as described in the
+  limit is required to be larger than or equal to the lower limit as described in the
   [`check_load_lim()`](@ref)
-- The field `degradation_rate` is required to be in the range [0,1).
-- The `TimeProfile` of the field `stack_replacement` is required to be non-negative and
+- The field `degradation_rate` is required to be in the range [0,100).
+- The `TimeProfile` of the field `stack_replacement_cost` is required to be non-negative and
   accessible through a `StrategicPeriod` as outlined in the function
   [`EMB.check_strategic_profile()`](@extref EnergyModelsBase.check_strategic_profile).
 - The field `stack_lifetime` is required to be non-negative.
@@ -66,23 +66,23 @@ additional check on the data.
 
 ## Checks
 - The field `cap` is required to be non-negative.
-- The value of the field `fixed_opex` is required to be non-negative and
+- The value of the field `opex_fixed` is required to be non-negative and
   accessible through a `StrategicPeriod` as outlined in the function
   [`EMB.check_fixed_opex()`](@extref EnergyModelsBase.check_fixed_opex).
 - The values of the dictionary `input` are required to be non-negative.
 - The values of the dictionary `output` are required to be non-negative.
 
-- The lower limit on capacity utilization is required ot be non-negative while the upper
-  limit is required to be larger or equal than the lower limit as described in the
+- The lower limit on capacity utilization is required to be non-negative while the upper
+  limit is required to be larger than or equal to the lower limit as described in the
   [`check_load_lim()`](@ref)
-- The field `opex` of the `CommitParameters` of the fields `startup`, `shutdown`, and `off`
-  is required to be non-negative.
-- The field `time` of the `CommitParameters` of the fields `startup`, `shutdown`, and `off`
-  is required to be non-negative and accessible through a `StrategicPeriod`, or
-  `Representativeperiod` as outlined in the function
+- The field `opex` of the `CommitParameters` of the fields `startup`, `shutdown`, and
+  `offline` is required to be non-negative.
+- The field `time` of the `CommitParameters` of the fields `startup`, `shutdown`, and
+  `offline` is required to be non-negative and accessible through a `StrategicPeriod`, or
+  `RepresentativePeriod` as outlined in the function
   [`check_commitment_profile`](@ref).
 
-- The field `rate_limit` is required to be in the range [0,1].
+- The field `ramp_limit` is required to be in the range [0,1].
 """
 function EMB.check_node(
     n::AbstractReformer,
@@ -133,8 +133,8 @@ additional check on the data.
 - The `TimeProfile` of the field `capacity` in the type in the field `charge` is required
   to be non-negative.
 - The `TimeProfile` of the field `capacity` in the type in the field `level` is required
-  to be non-negative`.
-- The `TimeProfile` of the field `fixed_opex` is required to be non-negative and
+  to be non-negative.
+- The `TimeProfile` of the field `opex_fixed` is required to be non-negative and
   accessible through a `StrategicPeriod` as outlined in the function
   [`check_fixed_opex`](@extref EnergyModelsBase.check_fixed_opex) for the chosen composite
   type.
@@ -143,7 +143,7 @@ additional check on the data.
 - The value of the field `discharge_charge` is required to be positive.
 - The value of the field `level_charge` is required to be positive. The provided capacities
   in the [`AbstractStorageParameters`](@extref EnergyModelsBase.AbstractStorageParameters)
-  `charge` and `level cannot violate the value.
+  `charge` and `level` cannot violate the value.
 """
 function EMB.check_node(
     n::SimpleHydrogenStorage,
@@ -182,8 +182,8 @@ additional check on the data.
 - The `TimeProfile` of the field `capacity` in the type in the field `charge` is required
   to be non-negative.
 - The `TimeProfile` of the field `capacity` in the type in the field `level` is required
-  to be non-negative`.
-- The `TimeProfile` of the field `fixed_opex` is required to be non-negative and
+  to be non-negative.
+- The `TimeProfile` of the field `opex_fixed` is required to be non-negative and
   accessible through a `StrategicPeriod` as outlined in the function
   [`check_fixed_opex`](@extref EnergyModelsBase.check_fixed_opex) for the chosen composite
   type.
@@ -192,10 +192,9 @@ additional check on the data.
 - The value of the field `discharge_charge` is required to be positive.
 - The value of the field `level_charge` is required to be positive. The provided capacities
   in the [`AbstractStorageParameters`](@extref EnergyModelsBase.AbstractStorageParameters)
-  `charge` and `level cannot violate the value.
+  `charge` and `level` cannot violate the value.
 - The values of the fields `p_min`, `p_charge`, and `p_max` are required to be positive.
 - The values of the fields `p_min` and `p_charge` must be smaller than `p_max`.
-- The value of the field `p_charge` must be smaller than `p_min`.
 """
 function EMB.check_node(
     n::HydrogenStorage,
@@ -300,7 +299,7 @@ Checks the limits for the capacity load.
 
 ## Checks
 - The field `min_load` is required to be non-negative.
-- The field `max_load` is required to be larger than the field `min_load`.
+- The field `max_load` is required to be larger than or equal to the field `min_load`.
 """
 function check_load_lim(n, 𝒯)
     @assert_or_log(

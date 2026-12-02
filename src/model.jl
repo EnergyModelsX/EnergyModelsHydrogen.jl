@@ -1,8 +1,8 @@
 """
-    variables_node(m, 𝒩ˢᵗᵒʳ::Vector{<:AbstractElectrolyzer}, 𝒯, modeltype::EnergyModel)
+    variables_node(m, 𝒩ᴱᴸ::Vector{<:AbstractElectrolyzer}, 𝒯, modeltype::EnergyModel)
 
 Creates the following additional variables for **ALL** electrolyzer nodes:
-- `elect_on_b[n, t]` is binary variable which is 1 if electrolyzer `n` is operating in
+- `elect_on_b[n, t]` is a binary variable which is 1 if electrolyzer `n` is operating in
   operational period `t`.
 - `elect_prev_use[n, t]` is the total use of the electrolyzer `n` in all previous operational
   periods up to operational period `t` since the last stack replacement. The value is
@@ -16,13 +16,13 @@ Creates the following additional variables for **ALL** electrolyzer nodes:
 - `elect_use_rp[n, t_rp]` is the total time of usage of electrolyzer `n` in representative
   period `t_rp`, declared if the `TimeStructure` includes `RepresentativePeriods`. The value
   is provided in 1000 operational periods duration to avoid a too large matrix range.
-- `elect_stack_replace_b`[n, t_inv] is a binary variable to indicate if electrolyzer `n`
+- `elect_stack_replace_b[n, t_inv]` is a binary variable to indicate if electrolyzer `n`
   has stack replacement (value of 1) in investment period `t_inv`. In this case, the
   efficiency penalty is reset to 0.
 - `elect_efficiency_penalty[n, t]` is a coefficient that accounts for drop in efficiency of
-  electrolyzer `n` in  operational period due to degradation in the electrolyzer.
-  It starts at 1 and is reset to 1 at the beginning of the investment period with stack
-  replacement
+  electrolyzer `n` in operational period `t` due to degradation in the electrolyzer. It
+  starts at 1 and is reset to 1 at the beginning of the investment period with stack
+  replacement.
 """
 function EMB.variables_node(m, 𝒩ᴱᴸ::Vector{<:AbstractElectrolyzer}, 𝒯, modeltype::EnergyModel)
 

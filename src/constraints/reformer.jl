@@ -66,20 +66,18 @@ end
     constraints_rate_of_change(
         m,
         n::Reformer,
-        ramp_lim::UnionRampUp,
         ref_pers::RefPeriods,
-        prod_on,
         modeltype::EnergyModel,
     )
 
-Function for creating the constraints on the maximum postivite rate of change. This
+Function for creating the constraints on the maximum positive rate of change. This
 constraint is only active if the `Reformer` is online in both the current and the previous
 operational periods, that is:
 
     m[:ref_on_b][n, t_prev] = m[:ref_on_b][n, t] = 1
 
 The function [`prev_op`](@ref) is used to incorporate the cyclic constraints while the
-function [`ramp_disjunct`](@ref) is used to extract the disjuntion contribution to the
+function [`ramp_disjunct`](@ref) is used to extract the disjunction contribution to the
 constraint depending on the modeltype.
 """
 function constraints_rate_of_change(
@@ -120,10 +118,9 @@ end
 Function for iterating through the time structure for calculating the correct cyclic
 constraints for the sequencing of the states of the Reformer `n`.
 
-The function automatically deduces the provided time structure and calls the calls the
-corresponding functions iteratively.
-It eventually calls the function [`constraints_state_seq`](@ref) for imposing the sequencing
-constraints on the different states.
+The function automatically deduces the provided time structure and calls the corresponding
+functions iteratively. It eventually calls the function [`constraints_state_seq`](@ref) for
+imposing the sequencing constraints on the different states.
 
 When the time structure includes `RepresentativePeriods`, period `t_last` is updated with
 last operational period within each representative period.

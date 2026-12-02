@@ -7,7 +7,7 @@ types.
 # Fields
 - **`sps::TS.AbstractStratPers`** are the strategic periods of the `TimeStructure`.
 - **`sp::TS.AbstractStrategicPeriod`** is the current strategic period.
-- **`op::TS.AbstractStrategicPeriod`** is the current operational period.
+- **`op::EMB.NothingPeriod`** is the current operational period.
 - **`last::Bool`** is a boolean indicator of the last period. It is used for calculating the
   bounds for the last operational periods within a strategic period.
 """
@@ -54,7 +54,7 @@ Contains information for calculating the constraints for [`Reformer`](@ref) node
 
 # Fields
 - **`previous::S`** is the previous operational period received from the
-  [`withprev`](@extref TimeStruct.withprev) iterator
+  [`withprev`](@extref TimeStruct.withprev) iterator.
 - **`current::TS.OperationalPeriod`** is the current operational period.
 - **`last::TS.OperationalPeriod`** is the last operational period in the current
   `SimpleTimes` structure within a strategic period (or representative period, if present,
