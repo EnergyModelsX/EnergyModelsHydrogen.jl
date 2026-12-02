@@ -1,5 +1,11 @@
 # Release Notes
 
+## Unversioned
+
+### Bug fixes
+
+* The outer constructors of `SimpleHydrogenStorage` and `HydrogenStorage` accept any `Real` for the ratios and pressures and convert them to `Float64`.
+
 ## Version 0.8.4 (2026-08-24)
 
 ### Bug fixes
