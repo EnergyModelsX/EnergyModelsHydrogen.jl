@@ -5,6 +5,7 @@
 ### Bug fixes
 
 * The outer constructors of `SimpleHydrogenStorage` and `HydrogenStorage` accept any `Real` for the ratios and pressures and convert them to `Float64`.
+* The binaries `elect_on_b` and `elect_stack_replace_b` of an `AbstractElectrolyzer` with investment data are no longer fixed to 0 in leading strategic periods that have an initial capacity.
 
 ## Version 0.8.4 (2026-08-24)
 

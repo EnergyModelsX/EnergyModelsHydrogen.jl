@@ -177,8 +177,9 @@ The function utilizes the the value of the field `cap` of the node.
     modeltype::AbstractInvestmentModel
 
 
-When the node has investment data, the function utilizes the the value of the field
-`EMI.max_add` of the `AbstractInvData`. Otherwise, it uses as well the field `cap` of the node.
+When the node has investment data, the function fixes the variables in the leading periods
+in which neither `EMI.max_add` of the `AbstractInvData` nor the starting capacity
+`EMI.start_cap` is larger than 0. Otherwise, it uses as well the field `cap` of the node.
 """
 function fix_elect_on_b(m, n::AbstractElectrolyzer, 𝒯, 𝒫, modeltype::EnergyModel)
 

@@ -301,6 +301,37 @@ end
         @test sum(value.(m[:cap_current][elec, t_inv]) ≈ 50/.62 for t_inv ∈ 𝒯ᴵⁿᵛ) == 4
         finalize(backend(m).optimizer.model)
     end
+    @testset "With investment data and initial capacity" begin
+        # Specifying the input parameters
+        𝒯 = TwoLevel(3, 2, SimpleTimes(10, 8760/10); op_per_strat=8760)
+        cap = FixedProfile(50)
+        data = ExtensionData[SingleInvData(
+            FixedProfile(4e5),
+            FixedProfile(200),
+            ContinuousInvestment(FixedProfile(0), StrategicProfile([0, 100, 0])),
+        )]
+        stack_cost = FixedProfile(1e5)
+        stack_lifetime = 20000
+
+        # Run and test the model
+        m, case, modeltype = elec_test_case(𝒯; cap, data, stack_cost, stack_lifetime)
+
+        # Reassign types
+        𝒯ᴵⁿᵛ = strategic_periods(𝒯)
+        elec = get_nodes(case)[2]
+        t_inv_1 = first(𝒯ᴵⁿᵛ)
+
+        # Test that the binaries are not fixed to 0 in the first strategic period, as the
+        # initial capacity is larger than 0 although no capacity can be added
+        @test termination_status(m) == MOI.OPTIMAL
+        @test !is_fixed(m[:elect_stack_replace_b][elec, t_inv_1])
+        @test all(!is_fixed(m[:elect_on_b][elec, t]) for t ∈ t_inv_1)
+
+        # The electrolyzer is used in the first period as the deficit cost is high
+        @test all(value(m[:elect_on_b][elec, t]) ≈ 1 for t ∈ t_inv_1)
+        @test all(value(m[:cap_use][elec, t]) ≈ 50 for t ∈ t_inv_1)
+        finalize(backend(m).optimizer.model)
+    end
 end
 
 # Test set for analysing the correct implementation of stack replacement
