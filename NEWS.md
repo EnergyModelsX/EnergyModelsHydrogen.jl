@@ -7,6 +7,10 @@
 * Use `has_repr_periods` from `TimeStruct` for declaring representative period variables.
 * Use `operational_type` from `TimeStruct` for dispatching on the operational time structure.
 
+### Minor updates
+
+* Clean-up of the package.
+
 ### Tests
 
 * Restructured the test set with one file per abstract supertype.
