@@ -21,6 +21,8 @@ EMH.AbstractH2Storage
 ```@docs
 EMH.AbstractLoadLimits
 EMH.AbstractRampParameters
+EMH.UnionRampDown
+EMH.UnionRampUp
 ```
 
 ## [Auxiliary types](@id lib-int-types-aux)
