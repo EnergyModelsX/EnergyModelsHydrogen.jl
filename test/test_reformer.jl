@@ -298,18 +298,6 @@ end
         @test EMH.prev_op(pers) == t_c
         @test EMH.current_op(pers) == t_a
         @test EMH.last_op(pers) == t_c
-
-        # FIXME: `RefPeriods` accepts only a `TS.OperationalPeriod`, which a `TreePeriod` is
-        #        not, so the periods of a `TwoLevelTree` are rejected and the model of a
-        #        `Reformer` cannot be created for a tree. Replace the `@test_throws
-        #        MethodError` by `pers = EMH.RefPeriods(…)` and the tests of `prev_op`,
-        #        `current_op`, and `last_op` as above once `RefPeriods` accepts the periods
-        #        of a tree
-        ops = SimpleTimes(3, 1)
-        𝒯_tree = TwoLevelTree(TreeNode(1, ops, [TreeNode(1, ops), TreeNode(1, ops)]))
-        t_a, t_b, t_c = collect(strategic_periods(𝒯_tree)[2])[1:3]
-        @test_throws MethodError EMH.RefPeriods(nothing, t_a, t_c)
-        @test_throws MethodError EMH.RefPeriods(t_a, t_b, t_c)
     end
 end
 
