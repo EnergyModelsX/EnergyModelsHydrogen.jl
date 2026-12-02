@@ -14,7 +14,7 @@ The [`Electrolyzer`](@ref) node utilizes the degradation rate to calculate a red
 The mathematical descriptions can be found on the page *[Electrolyzer nodes](@ref nodes-elec)*.
 
 The second node is a reformer node described through the type [`Reformer`](@ref).
-The reformer node is incorporating unit commit constraints.
+The reformer node is incorporating unit commitment constraints.
 The mathematical description can be found on the page *[Reformer node](@ref nodes-ref)*.
 
 The third node is a hydrogen storage node described through the types [`SimpleHydrogenStorage`](@ref) and [`HydrogenStorage`](@ref).
@@ -59,7 +59,7 @@ Depth = 1
 ```@contents
 Pages = [
     "aux-fun/lin-reform.md",
-    "aux-fun/pressurce_calc.md",
+    "aux-fun/pressure_calc.md",
 ]
 Depth = 1
 ```
