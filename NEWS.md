@@ -11,6 +11,10 @@
 
 * Clean-up of the package.
 
+### Bug fixes
+
+* The outer constructors of `SimpleHydrogenStorage` and `HydrogenStorage` accept any `Real` for the ratios and pressures and convert them to `Float64`.
+
 ### Tests
 
 * Restructured the test set with one file per abstract supertype.

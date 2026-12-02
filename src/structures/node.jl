@@ -533,8 +533,8 @@ function SimpleHydrogenStorage{T}(
     stor_res::Resource,
     input::Dict{<:Resource,<:Real},
     output::Dict{<:Resource,<:Real},
-    discharge_charge::Float64,
-    level_charge::Float64,
+    discharge_charge::Real,
+    level_charge::Real,
 ) where {T<:EMB.StorageBehavior}
     return SimpleHydrogenStorage{T}(
         id,
@@ -544,8 +544,8 @@ function SimpleHydrogenStorage{T}(
         input,
         output,
         ExtensionData[],
-        discharge_charge,
-        level_charge,
+        convert(Float64, discharge_charge),
+        convert(Float64, level_charge),
     )
 end
 
@@ -609,11 +609,11 @@ function HydrogenStorage{T}(
     level::EMB.UnionCapacity,
     stor_res::Resource,
     el_res::Resource,
-    discharge_charge::Float64,
-    level_charge::Float64,
-    p_min::Float64,
-    p_charge::Float64,
-    p_max::Float64,
+    discharge_charge::Real,
+    level_charge::Real,
+    p_min::Real,
+    p_charge::Real,
+    p_max::Real,
 ) where {T<:EMB.StorageBehavior}
     return HydrogenStorage{T}(
         id,
@@ -622,11 +622,11 @@ function HydrogenStorage{T}(
         stor_res,
         el_res,
         ExtensionData[],
-        discharge_charge,
-        level_charge,
-        p_min,
-        p_charge,
-        p_max,
+        convert(Float64, discharge_charge),
+        convert(Float64, level_charge),
+        convert(Float64, p_min),
+        convert(Float64, p_charge),
+        convert(Float64, p_max),
     )
 end
 
