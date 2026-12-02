@@ -124,8 +124,9 @@ Multiplication of the installed capacity (expressed through `capacity(n, t)`) an
 variable `var_b` in a period `t` (_e.g._, `elect_on_b[n, t]`).
 
 !!! note
-    The time structure `𝒯` can be either a `TwoLevel` or `StrategicPeriods`. It is however
-    necessary, that the variable `var_b` is indexed over the iterators of `𝒯`.
+    The time structure `𝒯` can be either a `TwoLevel`, a `TwoLevelTree`, or
+    `TS.AbstractStratPers`. It is however necessary, that the variable `var_b` is indexed
+    over the iterators of `𝒯`.
 
 ## Returns
 - **`prod[t]`**: Multiplication of `capacity(n, t)` and `var_b[n, t]`.
@@ -143,8 +144,8 @@ the function [`linear_reformulation`](@ref).
 
 ## Returns
 - **`prod[t]`**: Multiplication of `cap_inst[n, t]` and `var_b[t]` or alternatively
-  `cap_current[n, t]` and `var_b[t]`, if the TimeStructure is a `StrategicPeriods` and
-  the node `n` has investments.
+  `cap_current[n, t]` and `var_b[t]`, if the periods of the TimeStructure are strategic
+  periods and the node `n` has investments.
 """
 function multiplication_variables(
     m,

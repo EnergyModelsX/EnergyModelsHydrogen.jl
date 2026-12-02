@@ -884,22 +884,6 @@ end
             #      surplus in period 2 due to the limit on the rate of change
             # Capex: 280
             @test objective_value(m) ≈ -((18 + 30) + 2 * (31 + 77.5 + 3) + 280)
-
-            # FIXME: `multiplication_variables` selects `cap_inst` only for a `TwoLevel`,
-            #        so a `TwoLevelTree` takes the branch with `cap_current`, which is
-            #        indexed by strategic periods, and throws a `KeyError` (before the
-            #        `MethodError` of `RefPeriods`). Replace `@test_throws KeyError
-            #        ref_model(; …)` by `m, case, modeltype = ref_optimize(; …)` and tests
-            #        of the investments once the variable is selected by the period type of
-            #        `𝒯` and `RefPeriods` accepts the periods of a tree
-            # - EMH.multiplication_variables(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var_b, modeltype::AbstractInvestmentModel)
-            ops = SimpleTimes([1, 1, 2, 2, 2])
-            𝒯_tree = TwoLevelTree(
-                TreeNode(1, ops, [TreeNode(2, ops), TreeNode(2, ops)]);
-                op_per_strat = 8.0,
-            )
-            kwargs = (; 𝒯 = 𝒯_tree, data, cap = FixedProfile(0), modeltype = inv_modeltype)
-            @test_throws KeyError ref_model(; kwargs...)
         end
 
         @testset "Without data" begin

@@ -179,6 +179,8 @@ in each state of the node.
 """
 function EMB.constraints_opex_var(m, n::AbstractReformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
     # Calculation of the cost contributors for start-up, shutdown, and offline state
+    # The field `ts` is accessed as `TimeStruct` provides no function for the time structure
+    # of the strategic periods
     prod_start = multiplication_variables(m, n, 𝒯ᴵⁿᵛ.ts, m[:ref_start_b][n, :], modeltype)
     prod_shut = multiplication_variables(m, n, 𝒯ᴵⁿᵛ.ts, m[:ref_shut_b][n, :], modeltype)
     prod_off = multiplication_variables(m, n, 𝒯ᴵⁿᵛ.ts, m[:ref_off_b][n, :], modeltype)
