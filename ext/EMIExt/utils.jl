@@ -98,7 +98,7 @@ function EMH.capacity_max(n::EMH.AbstractElectrolyzer, t_inv, modeltype::Abstrac
     return cap
 end
 
-function EMH.ramp_disjunct(m, n::Reformer, ref_pers::EMH.RefPeriods, modeltype::AbstractInvestmentModel)
+function EMH.ramp_disjunct(m, n::EMH.AbstractReformer, ref_pers::EMH.RefPeriods, modeltype::AbstractInvestmentModel)
     # Extract the values from the types
     t_prev = EMH.prev_op(ref_pers)
     t = EMH.current_op(ref_pers)

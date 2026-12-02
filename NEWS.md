@@ -14,6 +14,7 @@
 ### Bug fixes
 
 * The outer constructors of `SimpleHydrogenStorage` and `HydrogenStorage` accept any `Real` for the ratios and pressures and convert them to `Float64`.
+* The methods for creating the variables and constraints of a `Reformer` (`variables_node`, `create_node`, `constraints_opex_var`, the constraints of the unit commitment and ramping, and `ramp_disjunct`) are defined for an `AbstractReformer`, so that subtypes get them as well.
 
 ### Tests
 

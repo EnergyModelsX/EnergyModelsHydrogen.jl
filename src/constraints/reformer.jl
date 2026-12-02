@@ -1,7 +1,7 @@
 """
     constraints_rate_of_change_iterate(
         m,
-        n::Reformer,
+        n::AbstractReformer,
         per,
         t_last,
         ::Type{<:TimeStructure},
@@ -16,7 +16,7 @@ last operational period within each representative period.
 """
 function constraints_rate_of_change_iterate(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     _,
     ::Type{<:RepresentativePeriods},
@@ -34,7 +34,7 @@ last operational period within each operational scenario.
 """
 function constraints_rate_of_change_iterate(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     _,
     ::Type{<:OperationalScenarios},
@@ -50,7 +50,7 @@ function constraints_rate_of_change_iterate(
 end
 function constraints_rate_of_change_iterate(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     t_last,
     ::Type{<:SimpleTimes},
@@ -65,7 +65,7 @@ end
 """
     constraints_rate_of_change(
         m,
-        n::Reformer,
+        n::AbstractReformer,
         ref_pers::RefPeriods,
         modeltype::EnergyModel,
     )
@@ -82,7 +82,7 @@ constraint depending on the modeltype.
 """
 function constraints_rate_of_change(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     ref_pers::RefPeriods,
     modeltype::EnergyModel,
 )
@@ -108,7 +108,7 @@ end
 """
     constraints_state_seq_iter(
         m,
-        n::Reformer,
+        n::AbstractReformer,
         per,
         t_last,
         ::Type{<:TimeStructure},
@@ -127,7 +127,7 @@ last operational period within each representative period.
 """
 function constraints_state_seq_iter(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     _,
     ::Type{<:RepresentativePeriods},
@@ -145,7 +145,7 @@ last operational period within each operational scenario.
 """
 function constraints_state_seq_iter(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     _,
     ::Type{<:OperationalScenarios},
@@ -161,7 +161,7 @@ function constraints_state_seq_iter(
 end
 function constraints_state_seq_iter(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     t_last,
     ::Type{<:SimpleTimes},
@@ -179,7 +179,7 @@ end
 """
     constraints_state_seq(
         m,
-        n::Reformer,
+        n::AbstractReformer,
         ref_pers::RefPeriods,
         state_a::Symbol,
         state_b::Symbol,
@@ -194,7 +194,7 @@ The function [`prev_op`](@ref) is used to incorporate the cyclic constraints.
 """
 function constraints_state_seq(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     ref_pers::RefPeriods,
     state_a::Symbol,
     state_b::Symbol,
@@ -208,7 +208,7 @@ end
 """
     constraints_state_time_iter(
         m,
-        n::Reformer,
+        n::AbstractReformer,
         per,
         t_last,
         ::Type{<:TimeStructure},
@@ -223,7 +223,7 @@ last operational period within each representative period.
 """
 function constraints_state_time_iter(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     _,
     ::Type{<:RepresentativePeriods},
@@ -241,7 +241,7 @@ last operational period within each operational scenario.
 """
 function constraints_state_time_iter(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     _,
     ::Type{<:OperationalScenarios},
@@ -255,7 +255,7 @@ function constraints_state_time_iter(
 end
 function constraints_state_time_iter(
     m,
-    n::Reformer,
+    n::AbstractReformer,
     per,
     t_last,
     ::Type{<:SimpleTimes},

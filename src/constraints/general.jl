@@ -169,14 +169,15 @@ function EMB.constraints_flow_out(m, n::Electrolyzer, 𝒯::TimeStructure, model
 end
 
 """
-    EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+    EMB.constraints_opex_var(m, n::AbstractReformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
 
-Method for creating the constraint on the variable OPEX of a [`Reformer`](@ref) node.
+Method for creating the constraint on the variable OPEX of an
+[`AbstractReformer`](@ref) node.
 
 It differs from the reference description through the incorporation of additional costs
 in each state of the node.
 """
-function EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+function EMB.constraints_opex_var(m, n::AbstractReformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
     # Calculation of the cost contributors for start-up, shutdown, and offline state
     prod_start = multiplication_variables(m, n, 𝒯ᴵⁿᵛ.ts, m[:ref_start_b][n, :], modeltype)
     prod_shut = multiplication_variables(m, n, 𝒯ᴵⁿᵛ.ts, m[:ref_shut_b][n, :], modeltype)
