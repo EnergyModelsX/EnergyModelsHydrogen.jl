@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unversioned
+## Version 0.8.5 (2026-12-02)
 
 ### Bug fixes
 
