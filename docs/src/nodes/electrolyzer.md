@@ -101,6 +101,8 @@ The standard fields are given as:
   The lifetime is given as multiple of the operational duration (see *[Utilize `TimeStruct`](@extref EnergyModelsBase how_to-utilize_TS-struct-sp)* for an explanation).
   A typical value is in the range of 60000-100000 h in the case of an operational duration of 1 h.
 
+The fields in input files are described in the Section *[Electrolyzer nodes](@ref how_to-inp-elec)* of the page on input files.
+
 ## [Mathematical description](@id nodes-elec-math)
 
 In the following mathematical equations, we use the name for variables and functions used in the model.

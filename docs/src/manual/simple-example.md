@@ -21,6 +21,9 @@ julia> include(joinpath(exdir, "electrolyzer.jl"))
 julia> include(joinpath(exdir, "reformer.jl"))
 # Include the code into the Julia REPL to run the H2 storage node example
 julia> include(joinpath(exdir, "h2_storage.jl"))
+# Include the code into the Julia REPL to run the electrolyzer example with the case read
+# from input files through EnergyModelsInputs
+julia> include(joinpath(exdir, "electrolyzer_input.jl"))
 ```
 
 ## The code was downloaded with `git clone`
@@ -31,4 +34,5 @@ The examples can then be run from the terminal with
 /path/to/EnergyModelsHydrogen.jl/examples $ julia electrolyzer.jl
 /path/to/EnergyModelsHydrogen.jl/examples $ julia reformer.jl
 /path/to/EnergyModelsHydrogen.jl/examples $ julia h2_storage.jl
+/path/to/EnergyModelsHydrogen.jl/examples $ julia electrolyzer_input.jl
 ```
