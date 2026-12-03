@@ -2,6 +2,7 @@ using Test
 using JuMP
 using TimeStruct
 using EnergyModelsBase
+using EnergyModelsInputs
 using EnergyModelsInvestments
 using EnergyModelsHydrogen
 using SCIP
@@ -10,6 +11,7 @@ const TS = TimeStruct
 const EMB = EnergyModelsBase
 const EMI = EnergyModelsInvestments
 const EMH = EnergyModelsHydrogen
+const EMInp = EnergyModelsInputs
 
 include("utils.jl")
 
