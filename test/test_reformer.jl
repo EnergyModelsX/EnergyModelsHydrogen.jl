@@ -1,495 +1,959 @@
-# Declare all resources of the Case
-power = ResourceCarrier("Power", 0.0)
-ng = ResourceCarrier("NG", 0.2)
+# Declare all resources of the case
+ng = ResourceCarrier("CH₄", 0.0)
 h2 = ResourceCarrier("H₂", 0.0)
 co2 = ResourceEmit("CO₂", 1.0)
 
-"""
-    reformer_test_case(𝒯; kwargs)
+# Declare a test subtype of `AbstractReformer` that has no methods for variables and
+# constraints
+struct RefTestReformer <: EMH.AbstractReformer
+    id::Any
+    cap::TimeProfile
+    opex_var::TimeProfile
+    opex_fixed::TimeProfile
+    input::Dict{Resource,Real}
+    output::Dict{Resource,Real}
+    data::Array{ExtensionData}
+    load_limits::EMH.AbstractLoadLimits
+    startup::CommitParameters
+    shutdown::CommitParameters
+    offline::CommitParameters
+    ramp_limit::EMH.AbstractRampParameters
+end
 
-Simple test case for testing the reformer type. it can utilize differing input to test
-the functionality of an reformer node.
 """
-function reformer_test_case(
-    𝒯;
-    data=ExtensionData[CaptureEnergyEmissions(0.92)],
-    load_limits=LoadLimits(0.2, 1.0),
-    rate_change=RampNone(),
-    demand=FixedProfile(50),
-    deficit_cost=FixedProfile(100),
-    co2_limit=8760,
+    ref_case(; kwargs...)
+
+Create the `Case` and `modeltype` for the `Reformer` tests. The reformer (capacity of 4,
+load limits of 0.25 to 1) converts CH₄ (price of 2, input of 1.25 per unit of use) to H₂
+at a variable OPEX of 1, *i.e.*, at a cost of 3.5 per unit of use, and serves an H₂ demand
+with a surplus penalty of 1 and a deficit penalty of 10. The strategic periods have the
+durations 1 and 2. A stay in the states start-up, shutdown, and offline costs 0.5, 0.25, and
+0.125 per unit of capacity and duration, the minimum durations are 2, 1, and 2.
+
+The demand of the first strategic period drops to zero in three periods, so that shutting
+down, staying offline and starting up again is cheaper than staying on at the minimum load.
+In the second strategic period, the drop is a single period, so that the reformer stays on
+at the minimum load and the sink has a surplus.
+"""
+function ref_case(;
+    𝒯 = TwoLevel([1, 2], SimpleTimes([1, 1, 2, 2, 2]); op_per_strat = 8.0),
+    ref_type = Reformer,
+    cap = FixedProfile(4),
+    demand = StrategicProfile([
+        OperationalProfile([4, 0, 0, 0, 4]),
+        OperationalProfile([4, 0, 4, 4, 4]),
+    ]),
+    load_limits = LoadLimits(0.25, 1.0),
+    startup = CommitParameters(FixedProfile(0.5), FixedProfile(2)),
+    shutdown = CommitParameters(FixedProfile(0.25), FixedProfile(1)),
+    offline = CommitParameters(FixedProfile(0.125), FixedProfile(2)),
+    ramp_limit = RampNone(),
+    data = ExtensionData[],
+    modeltype = OperationalModel(
+        Dict(co2 => FixedProfile(1000)),
+        Dict(co2 => FixedProfile(0)),
+        co2,
+    ),
 )
-    # Declaration of the resources
-    𝒫 = [power, ng, h2, co2]
+    # Define the different resources
+    𝒫 = [ng, h2, co2]
 
-    # Declaration of the nodes
-    ng_source = RefSource(
-        "ng source",
-        FixedProfile(100),
-        FixedProfile(9),
-        FixedProfile(0),
-        Dict(ng => 1),
-    )
-    el_source = RefSource(
-        "Electricity source",
-        FixedProfile(100),
-        FixedProfile(30),
-        FixedProfile(0),
-        Dict(power => 1),
-    )
-    if (typeof(data[1]) <: EMB.CaptureData)
-        output = Dict(h2 => 1.0, co2 => 0)
-    else
-        output = Dict(h2 => 1.0)
-    end
-    reformer = Reformer(
-        "reformer",
-        FixedProfile(50),   # Installed capacity [MW]
-        FixedProfile(5),    # Variable Opex
-        FixedProfile(0),    # Fixed Opex
-        Dict(ng => 1.25, power => 0.11),   # Input: Ratio of Input flows to characteristic throughput
-        output,             # Ouput: Ratio of Output flow to characteristic throughput
-        data,               # Data
-        load_limits,        # Minimum and maximum load
-        # Hourly cost for startup [€/MW/h] and startup time [h]
-        CommitParameters(FixedProfile(0.2), FixedProfile(5)),
-        # Hourly cost for shutdown [€/MW/h] and shutdown time [h]
-        CommitParameters(FixedProfile(0.2), FixedProfile(5)),
-        # Hourly cost when offline [€/MW/h] and minimum off time [h]
-        CommitParameters(FixedProfile(0.02), FixedProfile(10)),
-        rate_change,        # Rate of change limit [-/h]
-    )
-    H2_sink = RefSink(
-        "h2_demand",
-        demand,
-        Dict(:surplus => FixedProfile(0), :deficit => deficit_cost),
-        Dict(h2 => 1),
-    )
-    𝒩 = [ng_source, el_source, reformer, H2_sink]
-
-    # Declaration of the links
-    ℒ = [
-        Direct("ng_source-ref", ng_source, reformer)
-        Direct("el_source-ref", el_source, reformer)
-        Direct("ref-h2_sink", reformer, H2_sink)
+    # Create the nodes
+    𝒩 = [
+        RefSource(
+            "CH₄ source",
+            FixedProfile(10),
+            FixedProfile(2),
+            FixedProfile(0),
+            Dict(ng => 1),
+        ),
+        ref_type(
+            "reformer",
+            cap,
+            FixedProfile(1),
+            FixedProfile(0),
+            Dict(ng => 1.25),
+            Dict(h2 => 1),
+            data,
+            load_limits,
+            startup,
+            shutdown,
+            offline,
+            ramp_limit,
+        ),
+        RefSink(
+            "H₂ sink",
+            demand,
+            Dict(:surplus => FixedProfile(1), :deficit => FixedProfile(10)),
+            Dict(h2 => 1),
+        ),
     ]
 
-    #  Add the co2 sink, if required
-    if (typeof(data[1]) <: EMB.CaptureData)
-        CO2_sink = RefSink(
-            "co2 sink",
-            FixedProfile(0),
-            Dict(:surplus => FixedProfile(9.1), :deficit => FixedProfile(20)),
-            Dict(co2 => 1),
-        )
-        push!(𝒩, CO2_sink)
-        append!(ℒ, [Direct("ref-co2_stor", reformer, CO2_sink)])
-    end
+    # Connect all nodes
+    ℒ = [
+        Direct("CH₄ source-reformer", 𝒩[1], 𝒩[2]),
+        Direct("reformer-H₂ sink", 𝒩[2], 𝒩[3]),
+    ]
 
-    # Create the case and modeltype based on the input
-    case = Case(𝒯, 𝒫, [𝒩, ℒ], [[get_nodes, get_links]])
-    if EMI.has_investment(reformer)
-        modeltype = InvestmentModel(
-            Dict(co2 => FixedProfile(co2_limit)),
-            Dict(co2 => FixedProfile(0)),
-            co2,
-            0.07,
-        )
-    else
-        modeltype = OperationalModel(
-            Dict(co2 => FixedProfile(co2_limit)),
-            Dict(co2 => FixedProfile(0)),
-            co2,
-        )
-    end
+    # Input data structure
+    case = Case(𝒯, 𝒫, [𝒩, ℒ])
 
-    # Create and run the model
+    return case, modeltype
+end
+
+function ref_model(; kwargs...)
+    case, modeltype = ref_case(; kwargs...)
     m = create_model(case, modeltype)
-    set_optimizer(m, OPTIMIZER)
-    optimize!(m)
-
-    # Test that there is production
-    reformer_test(m, case)
-
     return m, case, modeltype
 end
 
 """
-    reformer_test(m, case)
+    ref_period_data(n, 𝒯)
 
-Test function for analysing that the reformer is producing at least in a single period.
+Return for all operational periods of `𝒯` a named tuple with the fields `t_prev`, `t`,
+and the chunks `chunk_start`, `chunk_shut`, and `chunk_off` of the minimum state times of
+the reformer `n`, in which the previous period of the first period of a scenario or
+representative period is its last period (as in the constraints of the reformer).
 """
-function reformer_test(m, case)
-    𝒯 = get_time_struct(case)
-    ref = get_nodes(case)[3]
-
-    @test termination_status(m) == MOI.OPTIMAL
-    @test sum(value.(m[:ref_on_b][ref, t]) for t ∈ 𝒯) > 0
-    @test sum(value.(m[:cap_use][ref, t]) for t ∈ 𝒯) > 0
+function ref_period_data(n, 𝒯)
+    data = []
+    for t_inv ∈ strategic_periods(𝒯), t_rp ∈ repr_periods(t_inv)
+        for t_scp ∈ opscenarios(t_rp)
+            it_tech = zip(
+                withprev(t_scp),
+                chunk_duration(t_scp, EMH.time_startup(n, t_scp); cyclic = true),
+                chunk_duration(t_scp, EMH.time_shutdown(n, t_scp); cyclic = true),
+                chunk_duration(t_scp, EMH.time_off(n, t_scp); cyclic = true),
+            )
+            for ((t_prev, t), chunk_start, chunk_shut, chunk_off) ∈ it_tech
+                t_prev = isnothing(t_prev) ? last(t_scp) : t_prev
+                push!(data, (; t_prev, t, chunk_start, chunk_shut, chunk_off))
+            end
+        end
+    end
+    return data
 end
 
-# Testset for the individual extraction methods incorporated in the model
-@testset "Utilities" begin
-    # Create the general data for the reformer node
-    𝒯 = TwoLevel(2, 1, SimpleTimes(5, 1))
-    t = first(𝒯)
+# Test that the fields of a `Reformer` are correctly checked
+# - EMB.check_node(n::AbstractReformer, 𝒯::TimeStructure, modeltype::EnergyModel, check_timeprofiles::Bool)
+@testset "Check functions" begin
+    # Set the global to true to suppress the error message
+    EMB.TEST_ENV = true
+
+    # Test that the checks are applied to all subtypes of `AbstractReformer` through a
+    # negative OPEX of the start-up state in the second strategic period
+    com_par = CommitParameters(StrategicProfile([1, -1]), FixedProfile(1))
+    for ref_type ∈ [Reformer, RefTestReformer]
+        @test_throws AssertionError ref_model(; ref_type, startup = com_par)
+    end
+
+    # Test that the default checks are called through a negative capacity
+    @test_throws AssertionError ref_model(; cap = FixedProfile(-4))
+
+    # Test that wrong load limits are caught
+    # - EMH.check_load_lim(n, 𝒯::TimeStructure)
+    @test_throws AssertionError ref_model(; load_limits = LoadLimits(-0.25, 1.0))
+    @test_throws AssertionError ref_model(; load_limits = LoadLimits(1.5, 1.0))
+
+    # Test that a negative OPEX of the shutdown and offline state in the second strategic
+    # period is caught
+    com_par = CommitParameters(StrategicProfile([1, -1]), FixedProfile(1))
+    @test_throws AssertionError ref_model(; shutdown = com_par)
+    @test_throws AssertionError ref_model(; offline = com_par)
+
+    # Test that a profile of the minimum time of the start-up that is finer than strategic
+    # or representative periods, a negative value, a negative value in the second strategic
+    # period, and a wrong length are caught
+    # - EMH.check_commitment_profile(time_profile, 𝒯::TimeStructure, field_name::String, check_timeprofiles::Bool)
+    startup = CommitParameters(FixedProfile(1), OperationalProfile([1, 2]))
+    @test_throws AssertionError ref_model(; startup)
+    startup = CommitParameters(FixedProfile(1), FixedProfile(-1))
+    @test_throws AssertionError ref_model(; startup)
+    startup = CommitParameters(FixedProfile(1), StrategicProfile([2, -1]))
+    @test_throws AssertionError ref_model(; startup)
+    startup = CommitParameters(FixedProfile(1), StrategicProfile([2]))
+    @test_throws AssertionError ref_model(; startup)
+
+    # Test that the profiles are checked for the shutdown and offline state as well
+    com_par = CommitParameters(FixedProfile(1), FixedProfile(-1))
+    @test_throws AssertionError ref_model(; shutdown = com_par)
+    @test_throws AssertionError ref_model(; offline = com_par)
+
+    # Test that a rate of change limit outside the range [0, 1] in the second strategic
+    # period is caught at both ends, for the positive and the negative limit
+    for up ∈ [-0.1, 1.5]
+        ramp_limit = RampUp(StrategicProfile([0.5, up]))
+        @test_throws AssertionError ref_model(; ramp_limit)
+    end
+    for down ∈ [-0.1, 1.5]
+        ramp_limit = RampDown(StrategicProfile([0.5, down]))
+        @test_throws AssertionError ref_model(; ramp_limit)
+    end
+
+    # Set the global to false to allow for error messages again
+    EMB.TEST_ENV = false
+end
+
+# Test that the utility functions of a `Reformer` return the correct values
+@testset "Utility functions" begin
+    # Create the arguments of the node and a time structure for the indexed extraction
+    # functions
+    𝒯 = TwoLevel([1, 2], SimpleTimes([1, 1, 2, 2, 2]); op_per_strat = 8.0)
     𝒯ᴵⁿᵛ = strategic_periods(𝒯)
-    data = ExtensionData[
-        CaptureEnergyEmissions(0.92)
-        SingleInvData(
-            FixedProfile(9e5),
-            FixedProfile(200),
-            FixedProfile(0),
-            ContinuousInvestment(
-                FixedProfile(0),
-                FixedProfile(100),
-            ),
-            RollingLife(FixedProfile(30)),
-        )
-    ]
-
-    # Test the ramping parameters
-    @test RampBi(FixedProfile(.1)) == RampBi(FixedProfile(.1), FixedProfile(.1))
-    ramp = RampBi(FixedProfile(.1), FixedProfile(.2))
-    @test EMH.ramp_up(ramp) == FixedProfile(0.1)
-    @test EMH.ramp_up(ramp, t) == 0.1
-    @test EMH.ramp_down(ramp) == FixedProfile(0.2)
-    @test EMH.ramp_down(ramp, t) == 0.2
-    ramp = RampUp(FixedProfile(.1))
-    @test EMH.ramp_up(ramp) == FixedProfile(0.1)
-    @test EMH.ramp_up(ramp, t) == 0.1
-    ramp = RampDown(FixedProfile(.2))
-    @test EMH.ramp_down(ramp) == FixedProfile(0.2)
-    @test EMH.ramp_down(ramp, t) == 0.2
-
-    reformer = Reformer(
+    args = (
         "reformer",
-        FixedProfile(50),   # Installed capacity [MW]
-        FixedProfile(5),    # Variable Opex
-        FixedProfile(0),    # Fixed Opex
-        Dict(ng => 1.25, power => 0.11),    # Input: Ratio of Input flows to characteristic throughput
-        Dict(h2 => 1.0, co2 => 0), # Ouput: Ratio of Output flow to characteristic throughput
-        data,               # Data
-        LoadLimits(0.2, 1.0),   # Minimum and maximum load
-        # Hourly cost for startup [€/MW/h] and startup time [h]
-        CommitParameters(FixedProfile(0.2), FixedProfile(5)),
-        # Hourly cost for shutdown [€/MW/h] and shutdown time [h]
-        CommitParameters(FixedProfile(0.3), FixedProfile(6)),
-        # Hourly cost when offline [€/MW/h] and minimum off time [h]
-        CommitParameters(FixedProfile(0.02), FixedProfile(10)),
-        RampBi(FixedProfile(.1), FixedProfile(.2)), # Rate of change limit [-/h]
+        FixedProfile(4),
+        FixedProfile(5),
+        FixedProfile(2),
+        Dict(ng => 1.25),
+        Dict(h2 => 1),
+        ExtensionData[],
+        LoadLimits(0.25, 1.0),
+        CommitParameters(FixedProfile(0.5), FixedProfile(2)),
+        CommitParameters(FixedProfile(0.3), FixedProfile(3)),
+        CommitParameters(FixedProfile(0.1), FixedProfile(4)),
+        RampBi(FixedProfile(0.1), FixedProfile(0.2)),
     )
 
-    # Test the EMB utility functions
-    @test capacity(reformer) == FixedProfile(50)
-    @test opex_var(reformer) == FixedProfile(5)
-    @test opex_fixed(reformer) == FixedProfile(0)
-    @test inputs(reformer) == [ng, power] || inputs(reformer) == [power, ng]
-    @test outputs(reformer) == [h2, co2] || outputs(reformer) == [co2, h2]
-    @test node_data(reformer) == data
+    @testset "Identification functions" begin
+        n = Reformer(args...)
 
-    # Test the EMH utility functions
-    @test EMH.opex_startup(reformer) == FixedProfile(0.2)
-    @test EMH.opex_startup(reformer, t) == 0.2
-    @test EMH.opex_shutdown(reformer) == FixedProfile(0.3)
-    @test EMH.opex_shutdown(reformer, t) == 0.3
-    @test EMH.opex_off(reformer) == FixedProfile(0.02)
-    @test EMH.opex_off(reformer, t) == 0.02
-    @test EMH.time_startup(reformer) == FixedProfile(5)
-    @test EMH.time_startup(reformer, t) == 5
-    @test EMH.time_shutdown(reformer) == FixedProfile(6)
-    @test EMH.time_shutdown(reformer, t) == 6
-    @test EMH.time_off(reformer) == FixedProfile(10)
-    @test EMH.time_off(reformer, t) == 10
+        # Test the functions of EnergyModelsBase
+        @test has_input(n)
+        @test has_output(n)
+        @test has_capacity(n)
+        @test has_opex(n)
+        @test !has_emissions(n)
+    end
 
-    @test EMH.ramp_limit(reformer) == RampBi(FixedProfile(.1), FixedProfile(.2))
-    @test EMH.ramp_up(reformer) == FixedProfile(0.1)
-    @test EMH.ramp_up(reformer, t) == 0.1
-    @test EMH.ramp_down(reformer) == FixedProfile(0.2)
-    @test EMH.ramp_down(reformer, t) == 0.2
+    # Test that the extraction functions of the node work for a `Reformer` and those of
+    # the parameter types and the periods
+    @testset "Extraction functions" begin
+        n = Reformer(args...)
+
+        # Test the functions of EnergyModelsBase
+        @test capacity(n) == FixedProfile(4)
+        @test all(capacity(n, t) == 4 for t ∈ 𝒯)
+        @test opex_var(n) == FixedProfile(5)
+        @test all(opex_var(n, t) == 5 for t ∈ 𝒯)
+        @test opex_fixed(n) == FixedProfile(2)
+        @test all(opex_fixed(n, t_inv) == 2 for t_inv ∈ 𝒯ᴵⁿᵛ)
+        @test inputs(n) == Resource[ng]
+        @test inputs(n, ng) == 1.25
+        @test outputs(n) == Resource[h2]
+        @test outputs(n, h2) == 1
+        @test node_data(n) == ExtensionData[]
+
+        # Test the new functions of the package
+        @test EMH.min_load(n) == FixedProfile(0.25)
+        @test all(EMH.min_load(n, t) == 0.25 for t ∈ 𝒯)
+        @test EMH.max_load(n) == FixedProfile(1.0)
+        @test all(EMH.max_load(n, t) == 1.0 for t ∈ 𝒯)
+        @test EMH.opex_startup(n) == FixedProfile(0.5)
+        @test all(EMH.opex_startup(n, t) == 0.5 for t ∈ 𝒯)
+        @test EMH.opex_shutdown(n) == FixedProfile(0.3)
+        @test all(EMH.opex_shutdown(n, t) == 0.3 for t ∈ 𝒯)
+        @test EMH.opex_off(n) == FixedProfile(0.1)
+        @test all(EMH.opex_off(n, t) == 0.1 for t ∈ 𝒯)
+        @test EMH.time_startup(n) == FixedProfile(2)
+        @test all(EMH.time_startup(n, t) == 2 for t ∈ 𝒯)
+        @test EMH.time_shutdown(n) == FixedProfile(3)
+        @test all(EMH.time_shutdown(n, t) == 3 for t ∈ 𝒯)
+        @test EMH.time_off(n) == FixedProfile(4)
+        @test all(EMH.time_off(n, t) == 4 for t ∈ 𝒯)
+        @test EMH.ramp_limit(n) == RampBi(FixedProfile(0.1), FixedProfile(0.2))
+        @test EMH.ramp_up(n) == FixedProfile(0.1)
+        @test all(EMH.ramp_up(n, t) == 0.1 for t ∈ 𝒯)
+        @test EMH.ramp_down(n) == FixedProfile(0.2)
+        @test all(EMH.ramp_down(n, t) == 0.2 for t ∈ 𝒯)
+
+        # Test the new functions of the package for the parameter types
+        com_par = CommitParameters(FixedProfile(0.5), FixedProfile(2))
+        @test EMH.opex_state(com_par) == FixedProfile(0.5)
+        @test all(EMH.opex_state(com_par, t) == 0.5 for t ∈ 𝒯)
+        @test EMH.time_state(com_par) == FixedProfile(2)
+        @test all(EMH.time_state(com_par, t) == 2 for t ∈ 𝒯)
+
+        @testset "$(nameof(typeof(ramp)))" for (ramp, exp_up, exp_down) ∈ [
+            (RampBi(FixedProfile(0.1), FixedProfile(0.2)), 0.1, 0.2),
+            (RampUp(FixedProfile(0.1)), 0.1, nothing),
+            (RampDown(FixedProfile(0.2)), nothing, 0.2),
+        ]
+            if !isnothing(exp_up)
+                @test EMH.ramp_up(ramp) == FixedProfile(exp_up)
+                @test all(EMH.ramp_up(ramp, t) == exp_up for t ∈ 𝒯)
+            end
+            if !isnothing(exp_down)
+                @test EMH.ramp_down(ramp) == FixedProfile(exp_down)
+                @test all(EMH.ramp_down(ramp, t) == exp_down for t ∈ 𝒯)
+            end
+        end
+
+        # Test the new functions of the package for the periods, cyclic in the first period
+        t_a, t_b, t_c = collect(first(𝒯ᴵⁿᵛ))[1:3]
+        pers = EMH.RefPeriods(t_a, t_b, t_c)
+        @test EMH.prev_op(pers) == t_a
+        @test EMH.current_op(pers) == t_b
+        @test EMH.last_op(pers) == t_c
+        pers = EMH.RefPeriods(nothing, t_a, t_c)
+        @test EMH.prev_op(pers) == t_c
+        @test EMH.current_op(pers) == t_a
+        @test EMH.last_op(pers) == t_c
+
+        # FIXME: `RefPeriods` accepts only a `TS.OperationalPeriod`, which a `TreePeriod` is
+        #        not, so the periods of a `TwoLevelTree` are rejected and the model of a
+        #        `Reformer` cannot be created for a tree. Replace the `@test_throws
+        #        MethodError` by `pers = EMH.RefPeriods(…)` and the tests of `prev_op`,
+        #        `current_op`, and `last_op` as above once `RefPeriods` accepts the periods
+        #        of a tree
+        ops = SimpleTimes(3, 1)
+        𝒯_tree = TwoLevelTree(TreeNode(1, ops, [TreeNode(1, ops), TreeNode(1, ops)]))
+        t_a, t_b, t_c = collect(strategic_periods(𝒯_tree)[2])[1:3]
+        @test_throws MethodError EMH.RefPeriods(nothing, t_a, t_c)
+        @test_throws MethodError EMH.RefPeriods(t_a, t_b, t_c)
+    end
+
+    # Test that a subtype of `AbstractReformer` gets no variables of a reformer, as the
+    # model is built without methods for the subtype
+    @testset "Extension of AbstractReformer" begin
+        # FIXME: `variables_node` is defined for `Vector{Reformer}` only, so a subtype gets
+        # no variables. Replace `@test !haskey(object_dictionary(m), :ref_on_b)` by
+        # `@test haskey(object_dictionary(m), :ref_on_b)` once it is defined for
+        # `AbstractReformer`
+        # - EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{Reformer}, 𝒯::TimeStructure, modeltype::EnergyModel)
+        m, case, modeltype = ref_model(; ref_type = RefTestReformer)
+        @test !haskey(object_dictionary(m), :ref_on_b)
+    end
 end
 
-# Test set for investigating startup and shutdown
-@testset "Constraints for timing" begin
-    @testset "SimpleTimes" begin
-        # Specify the input parameters
-        𝒯 = TwoLevel(1, 1, SimpleTimes(30, 2); op_per_strat=8760)
-        demand = OperationalProfile([ones(10)*50; ones(10)*0; ones(10)*50])
-        deficit_cost = OperationalProfile([ones(20)*60; ones(10)*55])
+# Test that all constructors of the parameter types of a `Reformer` result in the same
+# type
+@testset "Constructor methods" begin
+    # Test the constructor with a single profile for the positive and negative limit
+    profile = StrategicProfile([0.1, 0.2])
+    ramp_ref = RampBi(profile, profile)
+    ramp_def = RampBi(profile)
+    @test all(
+        getproperty(ramp_def, field) == getproperty(ramp_ref, field)
+    for field ∈ fieldnames(RampBi))
+end
 
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; demand, deficit_cost)
+# Test that the constraints of a `Reformer` are correctly implemented
+@testset "Constraint implementation" begin
+    function ref_standard_test(m, case)
+        # Extract the individual elements
+        n = get_nodes(case)[2]
+        𝒯 = get_time_struct(case)
+        𝒯ᴵⁿᵛ = strategic_periods(𝒯)
 
-        # Extract the required parameters
-        ref = get_nodes(case)[3]
-        ops = collect(𝒯)
+        # Reassign the values of the variables
+        var_on = value.(m[:ref_on_b][n, :])
+        var_off = value.(m[:ref_off_b][n, :])
+        var_start = value.(m[:ref_start_b][n, :])
+        var_shut = value.(m[:ref_shut_b][n, :])
+        var_inst = value.(m[:cap_inst][n, :])
+        var_use = value.(m[:cap_use][n, :])
+        var_opex = value.(m[:opex_var][n, :])
 
-        # Test that always a single state is active
+        # Declare the periods with the previous period and the chunks of the minimum times
+        ref_pers = ref_period_data(n, 𝒯)
+
+        # Test that the states of the reformer are binary variables
+        # - EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{Reformer}, 𝒯::TimeStructure, modeltype::EnergyModel)
         @test all(
-                value.(m[:ref_on_b][ref, t]) + value.(m[:ref_off_b][ref, t]) +
-                value.(m[:ref_start_b][ref, t]) + value.(m[:ref_shut_b][ref, t])
-            ≈ 1 for t ∈ 𝒯)
+            is_binary(m[state][n, t])
+        for t ∈ 𝒯, state ∈ [:ref_off_b, :ref_start_b, :ref_on_b, :ref_shut_b])
 
-        # Test that the states have at least a given time
-        # Note that the system can choose to not supply
-        @test sum(value.(m[:ref_shut_b][ref, t]) for t ∈ ops[11:13]) ≈ 3
-        @test sum(value.(m[:ref_off_b][ref, t]) for t ∈ ops[14:18]) ≈ 5
-        @test sum(value.(m[:ref_start_b][ref, t]) for t ∈ ops[19:22]) ≈ 3
+        # Test that exactly one state is active in each operational period
+        # - EMB.create_node(m, n::Reformer, 𝒯::TimeStructure, 𝒫, modeltype::EnergyModel)
+        @test all(
+            isapprox(
+                var_off[t] + var_start[t] + var_on[t] + var_shut[t],
+                1;
+                atol = TEST_ATOL,
+            )
+        for t ∈ 𝒯)
 
-        # Release the environment
-        finalize(backend(m).optimizer.model)
+        # Test that the usage is within the load limits of the installed capacity if the
+        # reformer is on, and zero otherwise
+        # - EMB.constraints_capacity(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var, modeltype::EnergyModel)
+        @test all(
+            EMH.min_load(n, t) * var_inst[t] * var_on[t] ⪅ var_use[t]
+        for t ∈ 𝒯)
+        @test all(
+            var_use[t] ⪅ EMH.max_load(n, t) * var_inst[t] * var_on[t]
+        for t ∈ 𝒯)
+
+        # Test the cyclic sequence of the states: a state requires its predecessor in the
+        # previous period (off, start-up, on, shutdown, off)
+        # - EMH.constraints_state_seq(m, n::Reformer, ref_pers::RefPeriods, state_a::Symbol, state_b::Symbol, modeltype::EnergyModel)
+        @test all(
+            var_off[t_prev] ⪆ var_start[t] - var_start[t_prev]
+        for (; t_prev, t) ∈ ref_pers)
+        @test all(
+            var_start[t_prev] ⪆ var_on[t] - var_on[t_prev]
+        for (; t_prev, t) ∈ ref_pers)
+        @test all(
+            var_on[t_prev] ⪆ var_shut[t] - var_shut[t_prev]
+        for (; t_prev, t) ∈ ref_pers)
+        @test all(
+            var_shut[t_prev] ⪆ var_off[t] - var_off[t_prev]
+        for (; t_prev, t) ∈ ref_pers)
+
+        # Test the minimum times of the states: the time in the state within the chunk
+        # that follows the period is at least the minimum time if the state is entered
+        # - EMH.constraints_state_time_iter(m, n::Reformer, per, t_last, ::Type{<:SimpleTimes}, modeltype::EnergyModel)
+        @test all(
+            sum(var_start[θ] * duration(θ) for θ ∈ chunk_start) ⪆
+                EMH.time_startup(n, t) * (var_start[t] - var_start[t_prev])
+        for (; t_prev, t, chunk_start) ∈ ref_pers)
+        @test all(
+            sum(var_shut[θ] * duration(θ) for θ ∈ chunk_shut) ⪆
+                EMH.time_shutdown(n, t) * (var_shut[t] - var_shut[t_prev])
+        for (; t_prev, t, chunk_shut) ∈ ref_pers)
+        @test all(
+            sum(var_off[θ] * duration(θ) for θ ∈ chunk_off) ⪆
+                EMH.time_off(n, t) * (var_off[t] - var_off[t_prev])
+        for (; t_prev, t, chunk_off) ∈ ref_pers)
+
+        # Test the limits on the rate of change of the usage per duration of the installed
+        # capacity while the reformer is on in both periods, for the types of limits that
+        # include the positive or the negative change
+        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        ref_pers_on = filter(ref_pers) do p
+            round(var_on[p.t]) == 1 && round(var_on[p.t_prev]) == 1
+        end
+        if isa(EMH.ramp_limit(n), EMH.UnionRampUp)
+            @test all(
+                var_use[t] - var_use[t_prev] ⪅
+                    var_inst[t] * EMH.ramp_up(n, t) * duration(t)
+            for (; t_prev, t) ∈ ref_pers_on)
+        end
+        if isa(EMH.ramp_limit(n), EMH.UnionRampDown)
+            @test all(
+                var_use[t_prev] - var_use[t] ⪅
+                    var_inst[t] * EMH.ramp_down(n, t) * duration(t)
+            for (; t_prev, t) ∈ ref_pers_on)
+        end
+
+        # Test that the variable OPEX of a strategic period is the sum of the variable OPEX
+        # of the usage and the costs of the states start-up, shutdown, and offline, which
+        # are charged per unit of the installed capacity
+        # - EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+        @test all(
+            isapprox(
+                var_opex[t_inv],
+                sum(
+                    (
+                        opex_var(n, t) * var_use[t] +
+                        EMH.opex_startup(n, t) * var_inst[t] * var_start[t] +
+                        EMH.opex_shutdown(n, t) * var_inst[t] * var_shut[t] +
+                        EMH.opex_off(n, t) * var_inst[t] * var_off[t]
+                    ) * scale_op_sp(t_inv, t)
+                for t ∈ t_inv);
+                atol = TEST_ATOL,
+            )
+        for t_inv ∈ 𝒯ᴵⁿᵛ)
     end
-    @testset "OperationalScenarios" begin
-        # Specify the input parameters
-        oper = SimpleTimes(30, 2)
-        𝒯 = TwoLevel(1, 1,
-            OperationalScenarios(2, [oper, oper], [0.5, 0.5]);
-            op_per_strat = 8760.0
+
+    # Create, optimize, and test the model through the standard tests
+    ref_optimize =
+        (; kwargs...) -> element_optimize(ref_model, ref_standard_test; kwargs...)
+
+    @testset "Base case" begin
+        # Create and optimize the model
+        m, case, modeltype = ref_optimize()
+        n = get_nodes(case)[2]
+        sink = get_nodes(case)[3]
+        𝒯 = get_time_struct(case)
+        𝒯ᴵⁿᵛ = strategic_periods(𝒯)
+        t_inv_1, t_inv_2 = 𝒯ᴵⁿᵛ
+
+        # Reassign the values of the variables
+        var_opex = value.(m[:opex_var][n, :])
+
+        # Test the capacity usage
+        # Sp1: shutdown in period 2, offline in period 3, and start-up in period 4 cost
+        #      1 + 1 + 4 = 6, staying on at the minimum load 1 costs 4.5 * 5 = 22.5
+        # Sp2: a shutdown would require a start-up before period 3 and leave a deficit, so
+        #      the usage is the minimum load 1 in period 2
+        # - EMB.constraints_capacity(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var, modeltype::EnergyModel)
+        exp_use = StrategicProfile([
+            OperationalProfile([4, 0, 0, 0, 4]),
+            OperationalProfile([4, 1, 4, 4, 4]),
+        ])
+        @test all(
+            isapprox(value(m[:cap_use][n, t]), exp_use[t]; atol = TEST_ATOL)
+        for t ∈ 𝒯)
+
+        # Test that the installed capacity is fixed to the capacity of the node
+        # - EMB.constraints_capacity(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var, modeltype::EnergyModel)
+        @test all(is_fixed(m[:cap_inst][n, t]) for t ∈ 𝒯)
+        @test all(value(m[:cap_inst][n, t]) == 4 for t ∈ 𝒯)
+
+        # Test the inflow of CH₄, 1.25 per unit of usage, and the outflow of H₂, 1 per unit
+        # - EMB.constraints_flow_in(m, n::Node, 𝒯::TimeStructure, modeltype::EnergyModel)
+        # - EMB.constraints_flow_out(m, n::Node, 𝒯::TimeStructure, modeltype::EnergyModel)
+        @test all(
+            isapprox(value(m[:flow_in][n, t, ng]), exp_use[t] * 1.25; atol = TEST_ATOL)
+        for t ∈ 𝒯)
+        @test all(
+            isapprox(value(m[:flow_out][n, t, h2]), exp_use[t]; atol = TEST_ATOL)
+        for t ∈ 𝒯)
+
+        # Test the fixed OPEX, 0 as the fixed OPEX of the reformer is 0
+        # - EMB.constraints_opex_fixed(m, n::Node, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+        @test all(
+            isapprox(value(m[:opex_fixed][n, t_inv]), 0; atol = TEST_ATOL)
+        for t_inv ∈ 𝒯ᴵⁿᵛ)
+
+        # Test the states
+        # Sp1: on, shutdown, offline, start-up, on in the cyclic order, the minimum times
+        #      1, 2, and 2 are met by the periods 2, 3, and 4 (duration 1, 2, and 2)
+        # Sp2: on in all periods
+        # - EMH.constraints_state_seq(m, n::Reformer, ref_pers::RefPeriods, state_a::Symbol, state_b::Symbol, modeltype::EnergyModel)
+        exp_val = Dict(
+            :ref_on_b => StrategicProfile([
+                OperationalProfile([1, 0, 0, 0, 1]),
+                OperationalProfile([1, 1, 1, 1, 1]),
+            ]),
+            :ref_shut_b => StrategicProfile([
+                OperationalProfile([0, 1, 0, 0, 0]),
+                OperationalProfile([0, 0, 0, 0, 0]),
+            ]),
+            :ref_off_b => StrategicProfile([
+                OperationalProfile([0, 0, 1, 0, 0]),
+                OperationalProfile([0, 0, 0, 0, 0]),
+            ]),
+            :ref_start_b => StrategicProfile([
+                OperationalProfile([0, 0, 0, 1, 0]),
+                OperationalProfile([0, 0, 0, 0, 0]),
+            ]),
         )
-        demand = OperationalProfile([ones(10)*50; ones(10)*0; ones(10)*50])
-        deficit_cost = OperationalProfile([ones(20)*60; ones(10)*55])
-
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; demand, deficit_cost)
-
-        # Extract the required parameters
-        ref = get_nodes(case)[3]
-        ops = collect(𝒯)
-
-        # Test that always a single state is active
         @test all(
-                value.(m[:ref_on_b][ref, t]) + value.(m[:ref_off_b][ref, t]) +
-                value.(m[:ref_start_b][ref, t]) + value.(m[:ref_shut_b][ref, t])
-            ≈ 1 for t ∈ 𝒯)
+            isapprox(value(m[state][n, t]), exp_val[state][t]; atol = TEST_ATOL)
+        for t ∈ 𝒯, state ∈ keys(exp_val))
 
-        # Test that the states have at least a given time
-        # Note that the system can choose to not supply
-        @test sum(value.(m[:ref_shut_b][ref, t]) for t ∈ ops[11:13]) ≈ 3
-        @test sum(value.(m[:ref_shut_b][ref, t]) for t ∈ ops[41:43]) ≈ 3
-        @test sum(value.(m[:ref_off_b][ref, t]) for t ∈ ops[14:18]) ≈ 5
-        @test sum(value.(m[:ref_off_b][ref, t]) for t ∈ ops[44:48]) ≈ 5
-        @test sum(value.(m[:ref_start_b][ref, t]) for t ∈ ops[19:22]) ≈ 3
-        @test sum(value.(m[:ref_start_b][ref, t]) for t ∈ ops[49:52]) ≈ 3
-
-        # Release the environment
-        finalize(backend(m).optimizer.model)
-    end
-    @testset "RepresentativePeriods" begin
-        # Specify the input parameters
-        oper = SimpleTimes(30, 2)
-        𝒯 = TwoLevel(1, 1, RepresentativePeriods(2, 8760, [0.5, 0.5], [oper, oper]))
-        demand = OperationalProfile([ones(10)*50; ones(10)*0; ones(10)*50])
-        deficit_cost = OperationalProfile([ones(20)*60; ones(10)*55])
-
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; demand, deficit_cost)
-
-        # Extract the required parameters
-        ref = get_nodes(case)[3]
-        ops = collect(𝒯)
-
-        # Test that always a single state is active
+        # Test the surplus of the sink
+        # Sp2: the minimum load 1 exceeds the demand 0 in period 2
+        # - EMB.constraints_capacity(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var, modeltype::EnergyModel)
+        exp_val = StrategicProfile([
+            OperationalProfile([0, 0, 0, 0, 0]),
+            OperationalProfile([0, 1, 0, 0, 0]),
+        ])
         @test all(
-                value.(m[:ref_on_b][ref, t]) + value.(m[:ref_off_b][ref, t]) +
-                value.(m[:ref_start_b][ref, t]) + value.(m[:ref_shut_b][ref, t])
-            ≈ 1 for t ∈ 𝒯)
+            isapprox(value(m[:sink_surplus][sink, t]), exp_val[t]; atol = TEST_ATOL)
+        for t ∈ 𝒯)
 
-        # Test that the states have at least a given time
-        # Note that the system can choose to not supply
-        @test sum(value.(m[:ref_shut_b][ref, t]) for t ∈ ops[11:13]) ≈ 3
-        @test sum(value.(m[:ref_shut_b][ref, t]) for t ∈ ops[41:43]) ≈ 3
-        @test sum(value.(m[:ref_off_b][ref, t]) for t ∈ ops[14:18]) ≈ 5
-        @test sum(value.(m[:ref_off_b][ref, t]) for t ∈ ops[44:48]) ≈ 5
-        @test sum(value.(m[:ref_start_b][ref, t]) for t ∈ ops[19:22]) ≈ 3
-        @test sum(value.(m[:ref_start_b][ref, t]) for t ∈ ops[49:52]) ≈ 3
+        # Test the variable OPEX of the usage
+        # Sp2: 1 * (4 + 1 + 2 * 4 + 2 * 4 + 2 * 4) = 29 for the usage
+        # - EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+        exp_val = StrategicProfile([18, 29])
+        @test var_opex[t_inv_2] ≈ exp_val[t_inv_2] atol = TEST_ATOL
 
-        # Release the environment
-        finalize(backend(m).optimizer.model)
+        # Test the variable OPEX including the costs of the states
+        # Sp1: 1 * (4 * 1 + 4 * 2) = 12 for the usage, 0.25 * 4 * 1 = 1 for the shutdown,
+        #      0.125 * 4 * 2 = 1 for the offline state, and 0.5 * 4 * 2 = 4 for the
+        #      start-up
+        # - EMH.multiplication_variables(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var_b, modeltype::EnergyModel)
+        @test var_opex[t_inv_1] ≈ exp_val[t_inv_1] atol = TEST_ATOL
+
+        # Test the objective, in which the costs of Sp2 count with its duration 2
+        # Sp1: 18 for the reformer and 2 * 1.25 * (4 * 1 + 4 * 2) = 30 for the CH₄
+        # Sp2: 29 for the reformer, 2 * 1.25 * 29 = 72.5 for the CH₄, and 1 for the
+        #      surplus
+        @test objective_value(m) ≈ -((18 + 30) + 2 * (29 + 72.5 + 1))
     end
-end
 
-# Test set for investigating minimum and maximum usage constraints
-@testset "Minimum and maximum usage constraint" begin
-    @testset "Without investments" begin
-        # Specify the input parameters
-        𝒯 = TwoLevel(1, 1, SimpleTimes(30, 2); op_per_strat=8760)
-        demand = OperationalProfile([ones(14)*50; ones(1)*0; ones(15)*70])
+    @testset "Minimum state times" begin
+        # Create and optimize the model with seven operational periods, a demand of zero in
+        # the periods 2 to 6, and minimum times of the states per strategic period
+        𝒯 = TwoLevel([1, 2], SimpleTimes([1, 1, 1, 1, 1, 1, 2]); op_per_strat = 8.0)
+        demand = OperationalProfile([4, 0, 0, 0, 0, 0, 4])
+        startup = CommitParameters(FixedProfile(0.5), StrategicProfile([2, 1]))
+        shutdown = CommitParameters(FixedProfile(0.25), StrategicProfile([1, 2]))
+        offline = CommitParameters(FixedProfile(0.125), StrategicProfile([1, 2]))
+        m, case, modeltype = ref_optimize(; 𝒯, demand, startup, shutdown, offline)
+        n = get_nodes(case)[2]
 
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; demand)
-
-        # Extract the required parameters and variables
-        ref = get_nodes(case)[3]
-        ops = collect(𝒯)
-        cap_use = m[:cap_use][ref, :]
-
-        # Test that the system is limited by the minimum and maximum usage
-        @test value.(cap_use[ops[15]]) ≈ 10
-        @test all(value.(cap_use[t]) ⪅ 50 for t ∈ 𝒯)
-
-        # Release the environment
-        finalize(backend(m).optimizer.model)
+        # Test the states
+        # Sp1: the start-up takes two periods, placed right before the demand, the
+        #      shutdown a single period, and the reformer stays offline in between, the
+        #      cheapest state
+        # Sp2: the shutdown takes two periods, the offline state the required two periods,
+        #      and the start-up the remaining single period
+        # - EMH.constraints_state_time_iter(m, n::Reformer, per, t_last, ::Type{<:SimpleTimes}, modeltype::EnergyModel)
+        exp_val = Dict(
+            :ref_on_b => StrategicProfile([
+                OperationalProfile([1, 0, 0, 0, 0, 0, 1]),
+                OperationalProfile([1, 0, 0, 0, 0, 0, 1]),
+            ]),
+            :ref_shut_b => StrategicProfile([
+                OperationalProfile([0, 1, 0, 0, 0, 0, 0]),
+                OperationalProfile([0, 1, 1, 0, 0, 0, 0]),
+            ]),
+            :ref_off_b => StrategicProfile([
+                OperationalProfile([0, 0, 1, 1, 0, 0, 0]),
+                OperationalProfile([0, 0, 0, 1, 1, 0, 0]),
+            ]),
+            :ref_start_b => StrategicProfile([
+                OperationalProfile([0, 0, 0, 0, 1, 1, 0]),
+                OperationalProfile([0, 0, 0, 0, 0, 1, 0]),
+            ]),
+        )
+        @test all(
+            isapprox(value(m[state][n, t]), exp_val[state][t]; atol = TEST_ATOL)
+        for t ∈ 𝒯, state ∈ keys(exp_val))
     end
-    @testset "With investments" begin
-        # Specify the input parameters
-        𝒯 = TwoLevel(1, 1, SimpleTimes(30, 2); op_per_strat=8760)
-        demand = OperationalProfile([ones(14)*30; ones(1)*0; ones(15)*50])
-        data = ExtensionData[
-            CaptureEnergyEmissions(0.92)
-            SingleInvData(
-                FixedProfile(9e5),
-                FixedProfile(200),
-                FixedProfile(0),
-                ContinuousInvestment(
-                    FixedProfile(0),
-                    FixedProfile(100),
-                ),
-                RollingLife(FixedProfile(30)),
-            )
+
+    @testset "Load limits" begin
+        # Create and optimize the model with the minimum load 0.5 and the maximum load 0.75,
+        # *i.e.*, a usage between 2 and 3
+        m, case, modeltype = ref_optimize(; load_limits = LoadLimits(0.5, 0.75))
+        n = get_nodes(case)[2]
+        𝒯 = get_time_struct(case)
+
+        # Test the capacity usage
+        # Sp1: limited to 3 in periods 1 and 5, the reformer still shuts down as staying on
+        #      at the minimum load 2 in periods 2 to 4 costs 4.5 * 2 * 5 = 45 instead of 6
+        # Sp2: limited to 3 in periods 1, 3, 4, and 5, on at the minimum load 2 in period 2
+        # - EMB.constraints_capacity(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var, modeltype::EnergyModel)
+        exp_val = StrategicProfile([
+            OperationalProfile([3, 0, 0, 0, 3]),
+            OperationalProfile([3, 2, 3, 3, 3]),
+        ])
+        @test all(
+            isapprox(value(m[:cap_use][n, t]), exp_val[t]; atol = TEST_ATOL)
+        for t ∈ 𝒯)
+    end
+
+    @testset "Ramp limit - RampUp" begin
+        # Create and optimize the model with a limit on the positive rate of change 0.25
+        # per duration, *i.e.*, a change of the usage of 1 per duration
+        ramp_limit = RampUp(FixedProfile(0.25))
+        demand = StrategicProfile([
+            OperationalProfile([1, 1, 4, 4, 4]),
+            OperationalProfile([4, 1, 1, 1, 1]),
+        ])
+        m, case, modeltype = ref_optimize(; ramp_limit, demand)
+        n = get_nodes(case)[2]
+        𝒯 = get_time_struct(case)
+
+        # Test the capacity usage
+        # Sp1: the increase to 4 in period 3 (duration 2) is limited to 2, so the usage is
+        #      2 in period 2, which avoids a deficit worth more than the surplus 1
+        # Sp2: the increase from period 5 to period 1 (duration 1) is limited to 1, so the
+        #      usage is 2 in period 1, as 3 requires a surplus 1 in period 5 (duration 2)
+        #      that costs 9 and saves 6.5
+        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        exp_val = StrategicProfile([
+            OperationalProfile([1, 2, 4, 4, 4]),
+            OperationalProfile([2, 1, 1, 1, 1]),
+        ])
+        @test all(
+            isapprox(value(m[:cap_use][n, t]), exp_val[t]; atol = TEST_ATOL)
+        for t ∈ 𝒯)
+    end
+
+    @testset "Ramp limit - RampDown" begin
+        # Create and optimize the model with a limit on the negative rate of change 0.25
+        # per duration, *i.e.*, a change of the usage of 1 per duration
+        ramp_limit = RampDown(FixedProfile(0.25))
+        demand = StrategicProfile([
+            OperationalProfile([4, 4, 1, 1, 1]),
+            OperationalProfile([1, 1, 1, 1, 4]),
+        ])
+        m, case, modeltype = ref_optimize(; ramp_limit, demand)
+        n = get_nodes(case)[2]
+        𝒯 = get_time_struct(case)
+
+        # Test the capacity usage
+        # Sp1: the decrease from period 2 to 3 (duration 2) is limited to 2, a usage of 4
+        #      in period 2 requires a surplus 1 in period 3 that costs 9 and saves 6.5, so
+        #      the usage is 3 in period 2
+        # Sp2: the decrease from period 5 to period 1 (duration 1) is limited to 1, so the
+        #      usage is 3 in period 1 and 2 in period 2, as that decrease is limited to 1
+        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        exp_val = StrategicProfile([
+            OperationalProfile([4, 3, 1, 1, 1]),
+            OperationalProfile([3, 2, 1, 1, 4]),
+        ])
+        @test all(
+            isapprox(value(m[:cap_use][n, t]), exp_val[t]; atol = TEST_ATOL)
+        for t ∈ 𝒯)
+    end
+
+    @testset "Ramp limit - RampBi" begin
+        # Create and optimize the model with a limit on the positive and negative rate of
+        # change 0.25 per duration, *i.e.*, a change of the usage of 1 per duration
+        ramp_limit = RampBi(FixedProfile(0.25))
+        demand = StrategicProfile([
+            OperationalProfile([4, 0, 0, 0, 4]),
+            OperationalProfile([4, 4, 1, 4, 4]),
+        ])
+        m, case, modeltype = ref_optimize(; ramp_limit, demand)
+        n = get_nodes(case)[2]
+        𝒯 = get_time_struct(case)
+        t_inv_1, t_inv_2 = strategic_periods(𝒯)
+
+        # Reassign the values of the variables
+        var_use = value.(m[:cap_use][n, :])
+
+        # Test the capacity usage of Sp1
+        # Sp1: the limit is lifted for changes at which the reformer is not on in both
+        #      periods, so the usage jumps to 0 after the shutdown in period 2 and to 4
+        #      after the start-up in period 5
+        # - EMH.ramp_disjunct(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        exp_val = StrategicProfile([
+            OperationalProfile([4, 0, 0, 0, 4]),
+            OperationalProfile([4, 4, 2, 4, 4]),
+        ])
+        @test all(
+            isapprox(var_use[t], exp_val[t]; atol = TEST_ATOL)
+        for t ∈ t_inv_1)
+
+        # Test the capacity usage of Sp2
+        # Sp2: the decrease to period 3 and the increase from it (duration 2) are limited
+        #      to 2, so the usage is 2 in period 3, as 1 requires a deficit 1 and 2 in
+        #      periods 2 and 4 that costs 19.5 net and saves 9
+        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        @test all(
+            isapprox(var_use[t], exp_val[t]; atol = TEST_ATOL)
+        for t ∈ t_inv_2)
+    end
+
+    @testset "Operational scenarios and representative periods" begin
+        # Create the time structures with 2 operational scenarios or 2 representative
+        # periods of weight 0.5 with six periods of duration 1, the demand of the first
+        # scenario or representative period for the limit on the rate of change across the
+        # first period, the demand of the second one for the minimum time of the shutdown
+        # across the last period, and a limit on the rate of change of 0.25 per duration
+        ops = SimpleTimes(6, 1)
+        oscs = OperationalScenarios(2, [ops, ops], [0.5, 0.5])
+        reps = RepresentativePeriods(2, 1, [0.5, 0.5], [ops, ops])
+        startup = CommitParameters(FixedProfile(0.5), FixedProfile(1))
+        shutdown = CommitParameters(FixedProfile(0.25), FixedProfile(2))
+        offline = CommitParameters(FixedProfile(0.125), FixedProfile(1))
+        ramp_limit = RampBi(FixedProfile(0.25))
+        @testset "$𝒯_name" for (𝒯_name, 𝒯, profile) ∈ [
+            (
+                "OperationalScenarios",
+                TwoLevel(1, 1, oscs; op_per_strat = 6.0),
+                ScenarioProfile,
+            ),
+            (
+                "RepresentativePeriods",
+                TwoLevel(1, 1, reps; op_per_strat = 6.0),
+                RepresentativeProfile,
+            ),
         ]
-
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; data, demand)
-
-        # Extract the required parameters and variables
-        ref = get_nodes(case)[3]
-        ops = collect(𝒯)
-        cap_use = m[:cap_use][ref, :]
-
-        # Test that the system is limited by the minimum and maximum usage
-        @test value.(cap_use[ops[15]]) ≈ 10
-        @test all(value.(cap_use[t]) ⪅ 50 for t ∈ 𝒯)
-
-        # Release the environment
-        finalize(backend(m).optimizer.model)
-    end
-end
-
-# Test set for investigating rate of change constraints
-@testset "Rate of change (ramping) constraint" begin
-    # General input set
-    𝒯 = TwoLevel(1, 1, SimpleTimes(30, 2); op_per_strat=8760)
-
-    @testset "Without state change and investments" begin
-        # Specify the input parameters
-        rate_change = RampBi(FixedProfile(.1))
-        demand = OperationalProfile([ones(15)*50; ones(15)*10])
-
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; rate_change, demand)
-
-        # Extract the required parameters and variables
-        ref = get_nodes(case)[3]
-        cap_use = m[:cap_use][ref, :]
-
-        # Test that the system is behaving exactly the way it should
-        @test sum(value.(cap_use[t]) ≈ 50 for t ∈ 𝒯) == 15
-        @test sum(value.(cap_use[t]) ≈ 40 for t ∈ 𝒯) == 2
-        @test sum(value.(cap_use[t]) ≈ 30 for t ∈ 𝒯) == 2
-        @test sum(value.(cap_use[t]) ≈ 20 for t ∈ 𝒯) == 2
-        @test sum(value.(cap_use[t]) ≈ 10 for t ∈ 𝒯) == 9
-
-        # Test that the system is limited by the rate of change constraint
-        @test all(value.(cap_use[t_prev]) - value.(cap_use[t]) ⪅
-                    capacity(ref, t) * EMH.ramp_down(ref, t) * duration(t)
-                    for (t_prev, t) ∈ withprev(𝒯) if !isnothing(t_prev))
-        @test value.(cap_use[last(𝒯)]) - value.(cap_use[first(𝒯)]) ⪅
-                capacity(ref, first(𝒯)) * EMH.ramp_down(ref, first(𝒯)) * duration(first(𝒯))
-
-        @test all(value.(cap_use[t]) - value.(cap_use[t_prev]) ⪅
-                    capacity(ref, t) * EMH.ramp_up(ref, t) * duration(t)
-                    for (t_prev, t) ∈ withprev(𝒯) if !isnothing(t_prev))
-        @test value.(cap_use[first(𝒯)]) - value.(cap_use[last(𝒯)]) ⪅
-                capacity(ref, first(𝒯)) * EMH.ramp_up(ref, first(𝒯)) * duration(first(𝒯))
-
-        # Release the environment
-        finalize(backend(m).optimizer.model)
-    end
-    @testset "With state change and without investments" begin
-        # Specify the input parameters
-        rate_change = RampBi(FixedProfile(.1))
-        demand = OperationalProfile([zeros(10); ones(5)*10; ones(5)*50; ones(10)*30])
-        deficit_cost = FixedProfile(150)
-
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; rate_change, demand, deficit_cost)
-
-        # Extract the required parameters and variables
-        ref = get_nodes(case)[3]
-        cap_use = m[:cap_use][ref, :]
-
-        # Test that the system is behavioung exactly the way it should
-        @test sum(value.(cap_use[t]) ≈ 50 for t ∈ 𝒯) == 5
-        @test sum(value.(cap_use[t]) ≈ 40 for t ∈ 𝒯) == 2
-        @test sum(value.(cap_use[t]) ≈ 30 for t ∈ 𝒯) == 10
-        @test sum(value.(cap_use[t]) ≈ 20 for t ∈ 𝒯) == 1
-        @test sum(value.(cap_use[t]) ≈ 10 for t ∈ 𝒯) == 1
-        @test sum(value.(cap_use[t]) ≤ TEST_ATOL for t ∈ 𝒯) == 11
-
-        # Test that the system is limited by the rate of change constraint except when
-        # turned off in the last period
-        @test all(value.(cap_use[t_prev]) - value.(cap_use[t]) ⪅
-                    capacity(ref, t) * EMH.ramp_down(ref, t) * duration(t)
-                    for (t_prev, t) ∈ withprev(𝒯) if !isnothing(t_prev))
-        @test all(value.(cap_use[t]) - value.(cap_use[t_prev]) ⪅
-                    capacity(ref, t) * EMH.ramp_up(ref, t) * duration(t)
-                    for (t_prev, t) ∈ withprev(𝒯) if !isnothing(t_prev))
-        @test value.(cap_use[last(𝒯)]) - value.(cap_use[first(𝒯)]) ⪆
-                capacity(ref, first(𝒯)) * EMH.ramp_up(ref, first(𝒯)) * duration(first(𝒯))
-
-        # Release the environment
-        finalize(backend(m).optimizer.model)
-    end
-
-    @testset "With state change and investments" begin
-        # Specify the input parameters
-        data = ExtensionData[
-            CaptureEnergyEmissions(0.92)
-            SingleInvData(
-                FixedProfile(9e5),
-                FixedProfile(200),
-                FixedProfile(0),
-                ContinuousInvestment(
-                    FixedProfile(0),
-                    FixedProfile(100),
-                ),
-                RollingLife(FixedProfile(30)),
+            demand = profile([
+                OperationalProfile([4, 1, 1, 1, 1, 1]),
+                OperationalProfile([0, 0, 0, 4, 4, 0]),
+            ])
+            m, case, modeltype = ref_optimize(;
+                𝒯,
+                demand,
+                startup,
+                shutdown,
+                offline,
+                ramp_limit,
             )
-        ]
-        rate_change = RampBi(FixedProfile(.1))
-        deficit_cost = FixedProfile(150)
-        demand = OperationalProfile([zeros(10); ones(5)*10; ones(5)*50; ones(10)*30])
+            n = get_nodes(case)[2]
 
-        # Run and test the model
-        m, case, modeltype = reformer_test_case(𝒯; data, rate_change, demand, deficit_cost)
+            # Test the capacity usage
+            # Scenario 1: the increase to the demand 4 in period 1 is limited to 1 above
+            #             the usage 1 in the last period, as the reformer is on in both, so
+            #             the usage is 2 in period 1, as 3 requires a surplus 1 in the
+            #             periods 2 and 6 that costs 9 and saves 6.5
+            # Scenario 2: on in the periods 4 and 5 with the demand 4
+            # - EMH.constraints_rate_of_change_iterate(m, n::Reformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
+            # - EMH.constraints_rate_of_change_iterate(m, n::Reformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
+            exp_val = profile([
+                OperationalProfile([2, 1, 1, 1, 1, 1]),
+                OperationalProfile([0, 0, 0, 4, 4, 0]),
+            ])
+            @test all(
+                isapprox(value(m[:cap_use][n, t]), exp_val[t]; atol = TEST_ATOL)
+            for t ∈ 𝒯)
 
-        # Extract the required parameters and variables
-        ref = get_nodes(case)[3]
-        cap_use = m[:cap_use][ref, :]
+            # Test the states
+            # Scenario 1: on in all periods
+            # Scenario 2: the shutdown in the last period requires the minimum time 2 and
+            #             lasts until period 1, followed by offline in period 2 and start-up
+            #             in period 3, which is cheaper (1 + 1 + 0.5 + 2) than staying on
+            #             at the minimum load in the periods 6 to 3 (18)
+            # - EMH.constraints_state_seq_iter(m, n::Reformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
+            # - EMH.constraints_state_seq_iter(m, n::Reformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
+            # - EMH.constraints_state_time_iter(m, n::Reformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
+            # - EMH.constraints_state_time_iter(m, n::Reformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
+            exp_val = Dict(
+                :ref_on_b => profile([
+                    OperationalProfile([1, 1, 1, 1, 1, 1]),
+                    OperationalProfile([0, 0, 0, 1, 1, 0]),
+                ]),
+                :ref_start_b => profile([
+                    OperationalProfile([0, 0, 0, 0, 0, 0]),
+                    OperationalProfile([0, 0, 1, 0, 0, 0]),
+                ]),
+                :ref_shut_b => profile([
+                    OperationalProfile([0, 0, 0, 0, 0, 0]),
+                    OperationalProfile([1, 0, 0, 0, 0, 1]),
+                ]),
+                :ref_off_b => profile([
+                    OperationalProfile([0, 0, 0, 0, 0, 0]),
+                    OperationalProfile([0, 1, 0, 0, 0, 0]),
+                ]),
+            )
+            @test all(
+                isapprox(value(m[state][n, t]), exp_val[state][t]; atol = TEST_ATOL)
+            for t ∈ 𝒯, state ∈ keys(exp_val))
+        end
+    end
 
-        # Test that the system is behavioung exactly the way it should
-        @test sum(value.(cap_use[t]) ≈ 50 for t ∈ 𝒯) == 5
-        @test sum(value.(cap_use[t]) ≈ 40 for t ∈ 𝒯) == 2
-        @test sum(value.(cap_use[t]) ≈ 30 for t ∈ 𝒯) == 10
-        @test sum(value.(cap_use[t]) ≈ 20 for t ∈ 𝒯) == 1
-        @test sum(value.(cap_use[t]) ≈ 10 for t ∈ 𝒯) == 1
-        @test sum(value.(cap_use[t]) ≤ TEST_ATOL for t ∈ 𝒯) == 11
+    @testset "Investment model" begin
+        # Create the investment model and the investment data without an initial capacity
+        # and with the investment potential 6 above the useful capacity 4; the capex is 70
+        # in Sp1 and 90 in Sp2
+        inv_modeltype = InvestmentModel(
+            Dict(co2 => FixedProfile(1000)),
+            Dict(co2 => FixedProfile(0)),
+            co2,
+            0.0,
+        )
+        inv_data = SingleInvData(
+            StrategicProfile([70, 90]),
+            FixedProfile(6),
+            ContinuousInvestment(FixedProfile(0), FixedProfile(6)),
+        )
 
-        # Test that the system is limited by the rate of change constraint except when
-        # turned off in the last period
-        @test all(value.(cap_use[t_prev]) - value.(cap_use[t]) ⪅
-                    capacity(ref, t) * EMH.ramp_down(ref, t) * duration(t)
-                    for (t_prev, t) ∈ withprev(𝒯) if !isnothing(t_prev))
-        @test all(value.(cap_use[t]) - value.(cap_use[t_prev]) ⪅
-                    capacity(ref, t) * EMH.ramp_up(ref, t) * duration(t)
-                    for (t_prev, t) ∈ withprev(𝒯) if !isnothing(t_prev))
-        @test value.(cap_use[last(𝒯)]) - value.(cap_use[first(𝒯)]) ⪆
-                capacity(ref, first(𝒯)) * EMH.ramp_up(ref, first(𝒯)) * duration(first(𝒯))
+        @testset "With data" begin
+            # Create and optimize the model with a limit on the rate of change
+            data = ExtensionData[inv_data]
+            ramp_limit = RampBi(FixedProfile(0.25))
+            m, case, modeltype = ref_optimize(;
+                cap = FixedProfile(0),
+                data,
+                ramp_limit,
+                modeltype = inv_modeltype,
+            )
+            n = get_nodes(case)[2]
+            𝒯 = get_time_struct(case)
+            𝒯ᴵⁿᵛ = strategic_periods(𝒯)
+            t_inv_1, t_inv_2 = 𝒯ᴵⁿᵛ
 
-        # Test that the system is limited by the maximum installed
-        @test all(value.(cap_use[t]) ⪅ 50 for t ∈ 𝒯)
+            # Reassign the values of the variables
+            var_use = value.(m[:cap_use][n, :])
 
-        # Release the environment
-        finalize(backend(m).optimizer.model)
+            # Test the additional variables of the linear reformulation, one per operational
+            # period for each of the products with the states `ref_on_b`, `ref_start_b`,
+            # `ref_shut_b`, and `ref_off_b`
+            # - EMH.linear_reformulation(m, 𝒯::TimeStructure, var_binary, var_continuous, lb::TimeProfile, ub::TimeProfile)
+            @test count(v -> isempty(name(v)), all_variables(m)) == 4 * length(𝒯)
+
+            # Test the investments
+            # A unit of capacity saves 6.5 per unit of duration with a demand above the
+            # capacity, *i.e.*, 6.5 * 3 = 19.5 in Sp1 less 1.5 for the states, so 18, and
+            # 6.5 * 7 = 45.5 in Sp2 less 3.375 for the usage in period 2 required by the
+            # limit on the rate of change, so 42.125; a unit invested in Sp1 serves both
+            # strategic periods (duration 1 and 2) and saves 18 + 2 * 42.125 = 102.25 for
+            # the capex 70, a unit invested in Sp2 saves 2 * 42.125 = 84.25 for the capex
+            # 90, so only Sp1 invests, up to the useful capacity 4
+            # Sp1: 4 with the capex 70 * 4 = 280
+            # Sp2: no investment, as the capacity of Sp1 remains available
+            # - EMB.constraints_capacity_installed(m, n::EMB.Node, 𝒯::TimeStructure, modeltype::AbstractInvestmentModel)
+            exp_val = StrategicProfile([4, 0])
+            @test all(
+                isapprox(value(m[:cap_add][n, t_inv]), exp_val[t_inv]; atol = TEST_ATOL)
+            for t_inv ∈ 𝒯ᴵⁿᵛ)
+            @test all(
+                isapprox(value(m[:cap_inst][n, t]), 4; atol = TEST_ATOL)
+            for t ∈ 𝒯)
+            exp_val = StrategicProfile([280, 0])
+            @test all(
+                isapprox(value(m[:cap_capex][n, t_inv]), exp_val[t_inv]; atol = TEST_ATOL)
+            for t_inv ∈ 𝒯ᴵⁿᵛ)
+
+            # Test the capacity usage of Sp1
+            # Sp1: as in the base case, the reformer shuts down in period 2 and starts up
+            #      in period 4, and the limit is lifted for the change of the state
+            # - EMH.multiplication_variables(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var_b, modeltype::AbstractInvestmentModel)
+            exp_val = StrategicProfile([
+                OperationalProfile([4, 0, 0, 0, 4]),
+                OperationalProfile([4, 3, 4, 4, 4]),
+            ])
+            @test all(
+                isapprox(var_use[t], exp_val[t]; atol = TEST_ATOL)
+            for t ∈ t_inv_1)
+
+            # Test the capacity usage of Sp2
+            # Sp2: the reformer stays on and the decrease to period 2 is limited to 1
+            # - EMH.ramp_disjunct(m, n::Reformer, ref_pers::RefPeriods, modeltype::AbstractInvestmentModel)
+            @test all(
+                isapprox(var_use[t], exp_val[t]; atol = TEST_ATOL)
+            for t ∈ t_inv_2)
+
+            # Test the variable OPEX
+            # Sp1: 18 as in the base case, as the products of the capacity and the states
+            #      are reformulated exactly
+            # Sp2: 1 * (4 + 3 + 3 * 8) = 31 for the usage
+            # - EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+            exp_val = StrategicProfile([18, 31])
+            @test all(
+                isapprox(value(m[:opex_var][n, t_inv]), exp_val[t_inv]; atol = TEST_ATOL)
+            for t_inv ∈ 𝒯ᴵⁿᵛ)
+
+            # Test the objective
+            # Sp1: 18 for the reformer and 30 for the CH₄
+            # Sp2: 31 for the reformer, 2 * 1.25 * 31 = 77.5 for the CH₄, and 3 for the
+            #      surplus in period 2 due to the limit on the rate of change
+            # Capex: 280
+            @test objective_value(m) ≈ -((18 + 30) + 2 * (31 + 77.5 + 3) + 280)
+
+            # FIXME: `multiplication_variables` selects `cap_inst` only for a `TwoLevel`,
+            #        so a `TwoLevelTree` takes the branch with `cap_current`, which is
+            #        indexed by strategic periods, and throws a `KeyError` (before the
+            #        `MethodError` of `RefPeriods`). Replace `@test_throws KeyError
+            #        ref_model(; …)` by `m, case, modeltype = ref_optimize(; …)` and tests
+            #        of the investments once the variable is selected by the period type of
+            #        `𝒯` and `RefPeriods` accepts the periods of a tree
+            # - EMH.multiplication_variables(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var_b, modeltype::AbstractInvestmentModel)
+            ops = SimpleTimes([1, 1, 2, 2, 2])
+            𝒯_tree = TwoLevelTree(
+                TreeNode(1, ops, [TreeNode(2, ops), TreeNode(2, ops)]);
+                op_per_strat = 8.0,
+            )
+            kwargs = (; 𝒯 = 𝒯_tree, data, cap = FixedProfile(0), modeltype = inv_modeltype)
+            @test_throws KeyError ref_model(; kwargs...)
+        end
+
+        @testset "Without data" begin
+            # Create and optimize the investment model for a reformer without investment
+            # data and with a limit on the rate of change
+            ramp_limit = RampBi(FixedProfile(0.25))
+            demand = StrategicProfile([
+                OperationalProfile([4, 0, 0, 0, 4]),
+                OperationalProfile([4, 4, 1, 4, 4]),
+            ])
+            m, case, modeltype = ref_optimize(;
+                ramp_limit,
+                demand,
+                modeltype = inv_modeltype,
+            )
+            n = get_nodes(case)[2]
+
+            # Test that the model has no additional variables, as the products use the
+            # installed capacity
+            # - EMH.multiplication_variables(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var_b, modeltype::AbstractInvestmentModel)
+            @test count(v -> isempty(name(v)), all_variables(m)) == 0
+
+            # Test the objective, which is the one of the operational model, as the fixed
+            # capacity is used for the products with the states and the bounds of the
+            # disjunction
+            # Sp1: shutdown in period 2 and start-up in period 4, 48 as in the base case
+            # Sp2: usage 2 in period 3 due to the limit on the rate of change, 98 + 2 as
+            #      for RampBi
+            @test objective_value(m) ≈ -((18 + 30) + 2 * (98 + 2))
+        end
     end
 end

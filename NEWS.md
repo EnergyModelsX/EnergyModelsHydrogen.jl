@@ -7,6 +7,14 @@
 * Use `has_repr_periods` from `TimeStruct` for declaring representative period variables.
 * Use `operational_type` from `TimeStruct` for dispatching on the operational time structure.
 
+### Tests
+
+* Restructured the test set with one file per abstract supertype.
+* Each file has the testsets *Check functions*, *Utility functions*, *Constructor methods* (where outer constructors exist), and *Constraint implementation* with a case builder and expected values derived by hand.
+* Added the shared helper file `test/utils.jl` with `TEST_ATOL`, `OPTIMIZER`, `⪅`, `⪆`, and `element_optimize`.
+* Bugs and missing checks found by the new tests are tested in their current behavior and marked with `FIXME`.
+* The examples are run in a separate process using only the environment of the `examples` folder, so that a missing dependency of an example fails the tests and the active environment of the test session is not changed.
+
 ## Version 0.9.2 (2026-08-24)
 
 ### Bug fixes
