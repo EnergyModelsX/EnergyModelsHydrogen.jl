@@ -1,6 +1,6 @@
 # Release Notes
 
-## Unversioned
+## Version 0.9.3 (2026-12-03)
 
 ### Enhancement
 
