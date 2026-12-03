@@ -9,7 +9,7 @@
 It provides new types for both electrolysis and reformer technologies.
 
 > [!IMPORTANT]
-> Some nodes of the package (`Electrolyzer` and `HydrogenStorage`) require a solver supporting `MOI.ScalarQuadraticFunction{Float64}` in `MOI.EqualTo{Float64}`  of `MathOptInterface` due to the implementation of bilinear equations.
+> Some nodes of the package (`Electrolyzer` and `HydrogenStorage`) require a solver supporting `MOI.ScalarQuadraticFunction{Float64}` in `MOI.EqualTo{Float64}` of `MathOptInterface` due to the implementation of bilinear equations.
 > Examples of supported solvers are *[SCIP](https://github.com/scipopt/SCIP.jl)* and *[Gurobi](https://github.com/jump-dev/Gurobi.jl)*.
 
 ## Usage
@@ -66,4 +66,4 @@ For earlier work, see our [paper in Applied Energy](https://www.sciencedirect.co
 
 ## Project Funding
 
-The development of `EnergyModelsBase` was funded by the Norwegian Research Council in the project [Clean Export](https://www.sintef.no/en/projects/2020/cleanexport/), project number [308811](https://prosjektbanken.forskningsradet.no/project/FORISS/308811) as well as the Horizon Europe project [iDesignRES](https://idesignres.eu/), Grant Agreement No. 101095849.
+The development of `EnergyModelsHydrogen` was funded by the Norwegian Research Council in the project [Clean Export](https://www.sintef.no/en/projects/2020/cleanexport/), project number [308811](https://prosjektbanken.forskningsradet.no/project/FORISS/308811) as well as the Horizon Europe project [iDesignRES](https://idesignres.eu/), Grant Agreement No. 101095849.

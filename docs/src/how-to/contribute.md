@@ -4,7 +4,7 @@ Contributing to `EnergyModelsHydrogen` can be achieved in several different ways
 
 ## [File a bug report](@id how_to-con-bug_rep)
 
-Another approach to contributing to `EnergyModelsHydrogen` is through filing a bug report as an [_issue_](https://github.com/EnergyModelsX/EnergyModelsHydrogen.jl/issues/new) when unexpected behaviour is occuring.
+Another approach to contributing to `EnergyModelsHydrogen` is through filing a bug report as an *[issue](https://github.com/EnergyModelsX/EnergyModelsHydrogen.jl/issues/new)* when unexpected behaviour is occurring.
 
 When filing a bug report, please follow the following guidelines:
 
@@ -33,4 +33,4 @@ Feature requests for `EnergyModelsHydrogen` should follow the guidelines develop
     `EnergyModelsHydrogen` is slightly different than `EnergyModelsBase`.
 
     Contrary to the other package, we consider that it is beneficial to have all potential features of hydrogen technologies within `EnergyModelsHydrogen`.
-    Hence, if you have a requirement for a new nodal description, do not hesitate to create an [_issue_](https://github.com/EnergyModelsX/EnergyModelsHydrogen.jl/issues/new).
+    Hence, if you have a requirement for a new nodal description, do not hesitate to create an *[issue](https://github.com/EnergyModelsX/EnergyModelsHydrogen.jl/issues/new)*.

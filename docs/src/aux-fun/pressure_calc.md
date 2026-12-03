@@ -19,14 +19,16 @@ W_p(p_1, p_2) =
 
 The compression energy requirement is implemented through the function [`compression_energy`](@ref EnergyModelsHydrogen.compression_energy).
 This function requires as default only the pressures ``p_1`` and ``p_2`` while all other parameters can be included as keyword arguments.
-The included standard values are ``T_1=298.15~\text{K}``, ``\kappa = 1.41``, and ``\eta = 0.75``. This values are representative for hydrogen.
+The included standard values are ``T_1=298.15~\text{K}``, ``\kappa = 1.41``, and ``\eta = 0.75``.
+These values are representative for hydrogen.
+Note that the function [`energy_curve`](@ref EnergyModelsHydrogen.energy_curve), which is used by [`HydrogenStorage`](@ref) nodes, has the different default efficiency ``\eta = 0.7``.
 
 ## [Compression train](@id aux-p_calc-train)
 
-It is in general not advisable to have a large compression ratio as the temperature increase results in an increased compression energy requirment.
+It is in general not advisable to have a large compression ratio as the temperature increase results in an increased compression energy requirement.
 It is instead beneficial to utilize multiple compressors with interstage cooling.
 
-If the delivery pressure ``p`` is larger than the inlet pressure ``p_{in}``, we first calculate the different pressure levels for a compressor traing of ``n_{comp}`` compressors and a maximum pressure ratio of ``PR`` in each compressor as
+If the delivery pressure ``p`` is larger than the inlet pressure ``p_{in}``, we first calculate the different pressure levels for a compressor train of ``n_{comp}`` compressors and a maximum pressure ratio of ``PR`` in each compressor as
 
 ```math
 \begin{aligned}

@@ -10,7 +10,7 @@ In this case, it is possible to reformulate the product through linear inequalit
 ```math
 \begin{aligned}
 lb \times y \leq & z \leq ub \times y \\
-ub (y-1) + x \leq & z \leq lb (1-y) + x
+ub (y-1) + x \leq & z \leq lb (y-1) + x
 \end{aligned}
 ```
 
@@ -31,7 +31,7 @@ Mathematically, this is given as
 
 The linear reformulations are available through the function [`EnergyModelsHydrogen.linear_reformulation()`](@ref)
 
-## [Product of two binary variablees](@id aux-lin_reform-bin_bin)
+## [Product of two binary variables](@id aux-lin_reform-bin_bin)
 
 The element-wise product ``z`` of ``n`` binary variables ``x_i``, that is
 

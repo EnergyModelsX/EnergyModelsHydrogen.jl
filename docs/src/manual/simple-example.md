@@ -19,7 +19,7 @@ julia> exdir = joinpath(pkgdir(EnergyModelsHydrogen), "examples")
 julia> include(joinpath(exdir, "electrolyzer.jl"))
 # Include the code into the Julia REPL to run the reformer node example
 julia> include(joinpath(exdir, "reformer.jl"))
-# Include the code into the Julia REPL to run the H2 storage ndoe example
+# Include the code into the Julia REPL to run the H2 storage node example
 julia> include(joinpath(exdir, "h2_storage.jl"))
 ```
 

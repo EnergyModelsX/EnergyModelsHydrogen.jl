@@ -9,7 +9,7 @@
     )
 
 Linear reformulation of the element-wise multiplication of the binary variable `var_binary[𝒯]`
-and the continuous variable `var_continuous[𝒯] ∈ [ub, lb]`.
+and the continuous variable `var_continuous[𝒯] ∈ [lb, ub]`.
 
 It returns the product `var_aux[𝒯]` with
 
@@ -57,7 +57,7 @@ end
     ) where {T}
 
 Linear reformulation of the multiplication of the binary variable `var_binary[𝒯ᵃ, 𝒯ᵇ]` and the
-continuous variable `var_continuous[𝒯ᵇ] ∈ [ub, lb]`.
+continuous variable `var_continuous[𝒯ᵇ] ∈ [lb, ub]`.
 
 It returns the product `var_aux[𝒯ᵃ, 𝒯ᵇ]` with
 
@@ -115,8 +115,8 @@ end
         modeltype::EnergyModel
     )
 
-Function for calculating the muliplication of the capacity of an `AbstractHydrogenNetworkNode`
-and a binary variable.
+Function for calculating the multiplication of the capacity of an
+`AbstractHydrogenNetworkNode` and a binary variable.
 
     modeltype::EnergyModel
 
@@ -162,23 +162,23 @@ end
 """
     fix_elect_on_b(m, n::AbstractElectrolyzer, 𝒯, 𝒫, modeltype::EnergyModel)
 
-Fixes the variable `:elect_on_b`  in operational periods without capacity and the variable
+Fixes the variable `:elect_on_b` in operational periods without capacity and the variable
 `:elect_stack_replace_b` in strategic periods without capacity to 0 to simplify the
-optimziation problem.
+optimization problem.
 
-Provides start values to the variables in all other periods as well as start values for
-the variable `:elect_usage_mult_sp_b`
+Provides start values to the variables in all other periods.
 
     modeltype::EnergyModel
 
 
-The function utilizes the the value of the field `cap` of the node.
+The function utilizes the value of the field `cap` of the node.
 
     modeltype::AbstractInvestmentModel
 
 
-When the node has investment data, the function utilizes the the value of the field
-`EMI.max_add` of the `AbstractInvData`. Otherwise, it uses as well the field `cap` of the node.
+When the node has investment data, the function utilizes the value of the field
+`EMI.max_add` of the `AbstractInvData`. Otherwise, it uses as well the field `cap` of the
+node.
 """
 function fix_elect_on_b(m, n::AbstractElectrolyzer, 𝒯, 𝒫, modeltype::EnergyModel)
 
@@ -240,12 +240,12 @@ Function for calculating the disjunction contribution for the ramping constraint
 
     modeltype::EnergyModel
 
-The function utilizes the the value of the field `cap` of the node for achieving tight
-bounds for the disjunction.
+The function utilizes the value of the field `cap` of the node for achieving tight bounds
+for the disjunction.
 
     modeltype::AbstractInvestmentModel
 
-When the node has investment data, the function utilizes the the value of the field
+When the node has investment data, the function utilizes the value of the field
 `EMI.max_installed` of the `AbstractInvData` for achieving tight bounds for the disjunction.
 Otherwise, it uses as well the field `cap` of the node.
 """

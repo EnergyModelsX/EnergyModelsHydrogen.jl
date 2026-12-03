@@ -52,7 +52,7 @@ function generate_electrolyzer_example_data()
     model = OperationalModel(Dict(CO2 => FixedProfile(0)), Dict(CO2 => FixedProfile(0)), CO2)
 
     # Create the individual test nodes, corresponding to a system with an electricity (1)
-    # source [1], aen electrolyzer plant (2), and a hydrogen demand (4).
+    # source [1], an electrolyzer plant (2), and a hydrogen demand (3).
     nodes = [
         RefSource(
             "electricity source",   # Node id

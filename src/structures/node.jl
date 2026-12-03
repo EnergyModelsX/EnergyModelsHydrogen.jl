@@ -52,7 +52,7 @@ min_load(n::EMB.Node, t) = min_load(n.load_limits, t)
 
 """
     max_load(load_lim::AbstractLoadLimits)
-    min_load(load_lim::AbstractLoadLimits, t)
+    max_load(load_lim::AbstractLoadLimits, t)
 
 Returns the maximum load of `AbstractLoadLimits` load_lim as `TimeProfile` *or* in operational
 period `t`.
@@ -82,11 +82,10 @@ abstract type AbstractElectrolyzer <: AbstractHydrogenNetworkNode end
 """
     struct Electrolyzer <: AbstractElectrolyzer
 
-Description of an electrolyzer node with minimum and maximum load as well as degredation
+Description of an electrolyzer node with minimum and maximum load as well as degradation
 and stack replacement.
 
-New fields: `min_load`, `max_load`, `stack_lifetime`, `stack_replacement_cost`, and
-`degradation_rate`.
+New fields: `load_limits`, `stack_lifetime`, `stack_replacement_cost`, and `degradation_rate`.
 
 # Fields
 - **`id`** is the name/identifier of the node.
@@ -98,9 +97,10 @@ New fields: `min_load`, `max_load`, `stack_lifetime`, `stack_replacement_cost`, 
   [`Resource`](@extref EnergyModelsBase.Resource)s with conversion value `Real`.
 - **`output::Dict{<:Resource, <:Real}`** are the produced
   [`Resource`](@extref EnergyModelsBase.Resource)s with conversion value `Real`.
-- **`data::Vector{<:ExtensionData}`** is the additional data (e.g. for investments).
-- **`load_limits::LoadLimits`** are limits on the utilization load of the electrolyser.
-  [`LoadLimits`](@ref) can provide both lower and upper limits on the actual load.
+- **`data::Array{<:ExtensionData}`** is the additional data (e.g. for investments).
+- **`load_limits::AbstractLoadLimits`** are limits on the utilization load of the
+  electrolyser. [`LoadLimits`](@ref) can provide both lower and upper limits on the actual
+  load.
 - **`degradation_rate::Real`** is the percentage drop in efficiency due to degradation in
   %/1000 h.
 - **`stack_replacement_cost::TimeProfile`** is the replacement cost of electrolyzer stacks.
@@ -111,7 +111,7 @@ New fields: `min_load`, `max_load`, `stack_lifetime`, `stack_replacement_cost`, 
       and `output`.
     - The fixed and variable operating expenses are always related to installed capacity and
       its usage. This implies if you define the capacity *via* the input through a value of
-      1, then the variable operating expense is calaculated through the required electricity.
+      1, then the variable operating expense is calculated through the required electricity.
     - Stack replacement can only be done once a strategic period, in the first operational
       period. The thought process behind is that it would otherwise lead to issues if a
       strategic period is repeated.
@@ -131,13 +131,13 @@ struct Electrolyzer <: AbstractElectrolyzer
 end
 
 """
-    stuct SimpleElectrolyzer <: AbstractElectrolyzer
+    struct SimpleElectrolyzer <: AbstractElectrolyzer
 
 Description of a simple electrolyzer node with minimum and maximum load as well as stack
 replacement. Degradation is calculated, but not used for the efficiency calculations.
 
-New fields compared to `NetworkNode`: `min_load`, `max_load`, `degradation_rate`,
-`stack_lifetime`, and `stack_replacement_cost`.
+New fields compared to `NetworkNode`: `load_limits`, `degradation_rate`, `stack_lifetime`,
+and `stack_replacement_cost`.
 
 # Fields
 - **`id`** is the name/identifier of the node.
@@ -148,9 +148,10 @@ New fields compared to `NetworkNode`: `min_load`, `max_load`, `degradation_rate`
   [`Resource`](@extref EnergyModelsBase.Resource)s with conversion value `Real`.
 - **`output::Dict{<:Resource, <:Real}`** are the produced
   [`Resource`](@extref EnergyModelsBase.Resource)s with conversion value `Real`.
-- **`data::Vector{<:ExtensionData}`** is the additional data (e.g. for investments).
-- **`load_limits::LoadLimits`** are limits on the utilization load of the electrolyser.
-  [`LoadLimits`](@ref) can provide both lower and upper limits on the actual load.
+- **`data::Array{ExtensionData}`** is the additional data (e.g. for investments).
+- **`load_limits::AbstractLoadLimits`** are limits on the utilization load of the
+  electrolyser. [`LoadLimits`](@ref) can provide both lower and upper limits on the actual
+  load.
 - **`degradation_rate::Real`** is the percentage drop in efficiency due to degradation in
   %/1000 h.
 - **`stack_replacement_cost::TimeProfile`** is the replacement cost of electrolyzer stacks.
@@ -161,7 +162,7 @@ New fields compared to `NetworkNode`: `min_load`, `max_load`, `degradation_rate`
       and `output`.
     - The fixed and variable operating expenses are always related to installed capacity and
       its usage. This implies if you define the capacity *via* the input through a value of
-      1, then the variable operating expense is calaculated through the required electricity.
+      1, then the variable operating expense is calculated through the required electricity.
     - Stack replacement can only be done once a strategic period, in the first operational
       period. The thought process behind is that it would otherwise lead to issues if a
       strategic period is repeated.
@@ -199,7 +200,7 @@ stack_replacement_cost(n::AbstractElectrolyzer, t_inv) = n.stack_replacement_cos
 """
     stack_lifetime(n::Electrolyzer)
 
-Returns the stack lfetime of electrolyzer `n`.
+Returns the stack lifetime of electrolyzer `n`.
 """
 stack_lifetime(n::AbstractElectrolyzer) = n.stack_lifetime
 
@@ -354,14 +355,14 @@ technology descriptions.
   [`Resource`](@extref EnergyModelsBase.Resource)s with conversion value `Real`.
 - **`data::Array{ExtensionData}`** is an array of additional data (e.g., for investments).
 
-- **`load_limits::LoadLimits`** are limits on the utilization load of the electrolyser.
+- **`load_limits::AbstractLoadLimits`** are limits on the utilization load of the reformer.
   [`LoadLimits`](@ref) can provide both lower and upper limits on the actual load.
 
 - **`startup::CommitParameters`** are parameters for the startup state constraints.
 - **`shutdown::CommitParameters`** are parameters for the shutdown state constraints.
 - **`offline::CommitParameters`** are parameters for the offline state constraints.
 
-- **`ramp_limit::AbstractRampParameters`** are the limit on the allowable change in the
+- **`ramp_limit::AbstractRampParameters`** is the limit on the allowable change in the
   capacity usage.
 
 !!! note
@@ -396,8 +397,7 @@ end
     opex_startup(n::AbstractReformer)
     opex_startup(n::AbstractReformer, t)
 
-Returns the startup OPEX of AbstractReformer `n` as `TimeProfile` *or* in
-in operational period `t`.
+Returns the startup OPEX of AbstractReformer `n` as `TimeProfile` *or* in operational period `t`.
 """
 opex_startup(n::AbstractReformer) = opex_state(n.startup)
 opex_startup(n::AbstractReformer, t) = opex_state(n.startup, t)
@@ -406,8 +406,7 @@ opex_startup(n::AbstractReformer, t) = opex_state(n.startup, t)
     opex_shutdown(n::AbstractReformer)
     opex_shutdown(n::AbstractReformer, t)
 
-Returns the shutdown OPEX of AbstractReformer `n` as `TimeProfile` *or* in
-in operational period `t`.
+Returns the shutdown OPEX of AbstractReformer `n` as `TimeProfile` *or* in operational period `t`.
 """
 opex_shutdown(n::AbstractReformer) = opex_state(n.shutdown)
 opex_shutdown(n::AbstractReformer, t) = opex_state(n.shutdown, t)
@@ -416,8 +415,7 @@ opex_shutdown(n::AbstractReformer, t) = opex_state(n.shutdown, t)
     opex_off(n::AbstractReformer)
     opex_off(n::AbstractReformer, t)
 
-Returns the offline OPEX of AbstractReformer `n` as `TimeProfile` *or* in
-in operational period `t`.
+Returns the offline OPEX of AbstractReformer `n` as `TimeProfile` *or* in operational period `t`.
 """
 opex_off(n::AbstractReformer) = opex_state(n.offline)
 opex_off(n::AbstractReformer, t) = opex_state(n.offline, t)
@@ -427,7 +425,7 @@ opex_off(n::AbstractReformer, t) = opex_state(n.offline, t)
     time_startup(n::AbstractReformer, t)
 
 Returns the minimum startup time of AbstractReformer `n` as `TimeProfile` *or* in
-in operational period `t`.
+operational period `t`.
 """
 time_startup(n::AbstractReformer) = time_state(n.startup)
 time_startup(n::AbstractReformer, t) = time_state(n.startup, t)
@@ -437,7 +435,7 @@ time_startup(n::AbstractReformer, t) = time_state(n.startup, t)
     time_shutdown(n::AbstractReformer, t)
 
 Returns the minimum shutdown time of AbstractReformer `n` as `TimeProfile` *or* in
-in operational period `t`.
+operational period `t`.
 """
 time_shutdown(n::AbstractReformer) = time_state(n.shutdown)
 time_shutdown(n::AbstractReformer, t) = time_state(n.shutdown, t)
@@ -447,7 +445,7 @@ time_shutdown(n::AbstractReformer, t) = time_state(n.shutdown, t)
     time_off(n::AbstractReformer, t)
 
 Returns the minimum offline time of AbstractReformer `n` as `TimeProfile` *or* in
-in operational period `t`.
+operational period `t`.
 """
 time_off(n::AbstractReformer) = time_state(n.offline)
 time_off(n::AbstractReformer, t) = time_state(n.offline, t)
@@ -490,7 +488,7 @@ abstract type AbstractH2Storage{T} <: Storage{T} end
     struct SimpleHydrogenStorage{T} <: AbstractH2Storage{T}
 
 `Storage` node in which the maximum discharge usage is directly linked to the charge
-capacity, that is it is not possbible to have a larger discharge usage than the charge
+capacity, that is it is not possible to have a larger discharge usage than the charge
 capacity and a multiplier `discharge_charge`.
 
 # Fields
@@ -498,8 +496,9 @@ capacity and a multiplier `discharge_charge`.
 - **`charge::EMB.UnionCapacity`** are the charging parameters of the `SimpleHydrogenStorage` node.
   Depending on the chosen type, the charge parameters can include variable OPEX, fixed OPEX,
   and/or a capacity.
-- **`level::EMB.UnionCapacity`** are the level parameters of the `SimpleHydrogenStorage` node.
-  Depending on the chosen type, the charge parameters can include variable OPEX and/or fixed OPEX.
+- **`level::EMB.UnionCapacity`** are the level parameters of the `SimpleHydrogenStorage`
+  node. Depending on the chosen type, the level parameters can include variable OPEX and/or
+  fixed OPEX.
 - **`stor_res::Resource`** is the stored [`Resource`](@extref EnergyModelsBase.Resource).
 - **`input::Dict{<:Resource, <:Real}`** are the input [`Resource`](@extref EnergyModelsBase.Resource)s
   with conversion value `Real`.
@@ -554,7 +553,7 @@ end
     struct HydrogenStorage{T} <: AbstractH2Storage{T}
 
 `Storage` node in which the maximum discharge usage is directly linked to the charge
-capacity, that is it is not possbible to have a larger discharge usage than the charge
+capacity, that is it is not possible to have a larger discharge usage than the charge
 capacity and a multiplier `discharge_charge`.
 
 It differs from [`SimpleHydrogenStorage`](@ref) through incorporation of a piecewise linear
@@ -563,9 +562,12 @@ upper (field `p_max`) and charge pressure (field `p_charge`) of the node.
 
 # Fields
 - **`id`** is the name/identifier of the node.
-- **`charge::EMB.UnionCapacity`** are the charging parameters of the `SimpleHydrogenStorage` node.
+- **`charge::EMB.UnionCapacity`** are the charging parameters of the `HydrogenStorage` node.
   Depending on the chosen type, the charge parameters can include variable OPEX, fixed OPEX,
   and/or a capacity.
+- **`level::EMB.UnionCapacity`** are the level parameters of the `HydrogenStorage` node.
+  Depending on the chosen type, the level parameters can include variable OPEX and/or fixed
+  OPEX.
 - **`stor_res::Resource`** is the stored [`Resource`](@extref EnergyModelsBase.Resource).
 - **`el_res::Resource`** is the [`Resource`](@extref EnergyModelsBase.Resource)
   representing electricity. It **must** be specified explicitly for the proper calculation
@@ -643,7 +645,7 @@ Returns the level to charge ratio of AbstractH2Storage `n`.
 level_charge(n::AbstractH2Storage) = n.level_charge
 
 """
-    el_res(n::HydrogenStorage)
+    electricity_resource(n::HydrogenStorage)
 
 Returns the resource of [`HydrogenStorage`](@ref), `n` which corresponds to electricity in
 the system.

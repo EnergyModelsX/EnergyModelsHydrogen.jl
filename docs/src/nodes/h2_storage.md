@@ -45,20 +45,20 @@ The fields of both storage nodes are given as:
       Similarly, you can only use `FixedProfile` or `StrategicProfile` for the fixed OPEX, but not `RepresentativeProfile` or `OperationalProfile`.
       The variable operating expenses can be provided as `OperationalProfile` as well.
       In addition, all capacity and fixed OPEX values have to be non-negative.
-- **`stor_res::ResourceCarrier`**:\
+- **`stor_res::Resource`**:\
   The `stor_res` is the stored [`Resource`](@extref EnergyModelsBase.Resource).
 - **`input::Dict{<:Resource,<:Real}`** and **`output::Dict{<:Resource,<:Real}`**:\
   Both fields describe the `input` and `output` [`Resource`](@extref EnergyModelsBase.Resource)s with their corresponding conversion factors as dictionaries.
   All values have to be non-negative.
   !!! info "Meaning in both nodes"
-      In the case of a [`SimpleHydrogenStorage`](@ref), the input should correspond to the hydogen and electricity resources.
+      In the case of a [`SimpleHydrogenStorage`](@ref), the input should correspond to the hydrogen and electricity resources.
       The chosen value in the dictionary for the hydrogen resource is not relevant.
       However, the chosen value for the electricity resource impacts the required compression energy.
 
-      [`HydrogenStorage`](@ref) do not have the fields input and output.
+      [`HydrogenStorage`](@ref) does not have the fields input and output.
       The individual resources used as input and output are instead obtained through dispatching on the functions [`inputs`](@extref EnergyModelsBase.inputs-Tuple{EnergyModelsBase.Node}) and [`outputs`](@extref EnergyModelsBase.outputs-Tuple{EnergyModelsBase.Node}).
       The inputs correspond in this case to the field `stor_res` and `el_res`.
-      The latter is explained the following section.
+      The latter is explained in the following section.
 - **`data::Vector{<:ExtensionData}`**:\
   An entry for providing additional data to the model.
   In the current version, it is used for providing additional investment data when [`EnergyModelsInvestments`](https://energymodelsx.github.io/EnergyModelsInvestments.jl/) is used.
@@ -73,7 +73,7 @@ The location of the fields is changing.
 Hence, it is beneficial to use the docstrings ([`SimpleHydrogenStorage`](@ref) and [`HydrogenStorage`](@ref)) in which the order is included.
 
 The individual fields are related to specifics of storing gases.
-Boths nodes have the following fields:
+Both nodes have the following fields:
 
 - **`discharge_charge::Float64`**:\
   The discharge to charge ratio specifies the maximum allowed discharge as a ratio of the installed charging capacity.
@@ -81,22 +81,22 @@ Boths nodes have the following fields:
   As a consequence of its introduction, it is not possible to specify a `discharge` capacity to the storage node.
 - **`level_charge::Float64`**:\
   The level to charge ratio specifies the maximum allowed storage level capacity as a ratio of the charging capacity.
-  The implementation is requiredto avoid large pressure changes in the vessel in a short period.
+  The implementation is required to avoid large pressure changes in the vessel in a short period.
 
 !!! note "Allowed values"
     Both ratios have to be positive.
     The field `level_charge` is in operational models only used for checking the provided input capacities while it is used in investment models to restrict the investments in the charge capacity.
 
-[`HydrogenStorage`](@ref) have in addition several fields:
+[`HydrogenStorage`](@ref) has in addition several fields:
 
-- **`el_res::ResourceEmit`**:\
+- **`el_res::Resource`**:\
   The `el_res` is the [`Resource`](@extref EnergyModelsBase.Resource) that corresponds in the chosen system to electricity.
   It is required to specify it to avoid
 - **`p_min::Float64`**:\
   The minimum pressure in the vessel is required for stability purposes.
   The implementation of the minimum pressure requires a *cushion gas* which always remains in the storage vessel.
   The cushion gas is **not** included in the analysis.
-  It must be instead included in the storage level capital expenditures as it is linear proportional to the storage level capacity.\
+  It must be instead included in the storage level capital expenditures as it is linearly proportional to the storage level capacity.\
   The value is
 - **`p_charge::Float64`**:\
   The charge pressure is the pressure used to calculate the required electricity for compressing the gas to the storage pressure.
@@ -108,8 +108,8 @@ Boths nodes have the following fields:
 !!! note "Allowed values and units"
     All pressures have to be positive.
     The maximum pressure `p_max` has to be larger than the minimum pressure `p_min`.
-    The charging pressure `p_charge` can be any positive value.
-    If it is larger than `p_max`, it is however beneficial to use a [`SimpleHydrogenStorage`](@ref) instead without an electricity input as no compression is required.
+    The charging pressure `p_charge` has to be smaller than the maximum pressure `p_max`.
+    If no compression is required, it is beneficial to use a [`SimpleHydrogenStorage`](@ref) without an electricity input instead.
 
 ## [Mathematical description](@id nodes-h2_storage-math)
 
@@ -122,7 +122,7 @@ with square brackets, while functions are represented as
 
 ``func\_example(index_1, index_2)``
 
-with parantheses.
+with parentheses.
 
 ### [Variables](@id nodes-h2_storage-math-var)
 
@@ -212,7 +212,7 @@ These standard constraints are:
   This function is only called for specified data of the storage node, see above.
 
 !!! info "Implementation of capacity and OPEX"
-    Even if an `AbstractHStorage` node includes the corresponding capacity field (*i.e.*, `charge`, `level`), we only include the fixed and variable OPEX constribution for the different capacities if the corresponding *[storage parameters](@extref EnergyModelsBase lib-pub-nodes-stor_par)* have a field `opex_fixed` and `opex_var`, respectively.
+    Even if an `AbstractH2Storage` node includes the corresponding capacity field (*i.e.*, `charge`, `level`), we only include the fixed and variable OPEX contribution for the different capacities if the corresponding *[storage parameters](@extref EnergyModelsBase lib-pub-nodes-stor_par)* have a field `opex_fixed` and `opex_var`, respectively.
     Otherwise, they are omitted.
 
 Both hydrogen storage nodes provide a new method for the function `EMB.constraints_capacity`.
@@ -220,8 +220,8 @@ While the standard constraints remain unchanged,
 
 ```math
 \begin{aligned}
-\texttt{stor\_level\_use}[n, t] & = \texttt{stor\_level\_inst}[n, t] \\
-\texttt{stor\_charge\_use}[n, t] & = \texttt{stor\_charge\_inst}[n, t]
+\texttt{stor\_level}[n, t] & \leq \texttt{stor\_level\_inst}[n, t] \\
+\texttt{stor\_charge\_use}[n, t] & \leq \texttt{stor\_charge\_inst}[n, t]
 \end{aligned}
 ```
 
@@ -229,7 +229,7 @@ additional constraints are introduced to account for the introduced limits throu
 
 ```math
 \begin{aligned}
-\texttt{stor\_discharge\_use}[n, t] & \leq discharge\_charge(n) \times \texttt{stor\_charge\_use}[n, t] \\
+\texttt{stor\_discharge\_use}[n, t] & \leq discharge\_charge(n) \times \texttt{stor\_charge\_inst}[n, t] \\
 level\_charge(n) \times \texttt{stor\_charge\_inst}[n, t] & \leq \texttt{stor\_level\_inst}[n, t]
 \end{aligned}
 ```
@@ -281,7 +281,7 @@ The general level constraint is calculated in the function `constraints_level_it
 in which the value ``prev\_level`` is depending on the type of the previous operational (``t_{prev}``) and strategic level (``t_{inv,prev}``) (as well as the previous representative period (``t_{rp,prev}``)).
 It is calculated through the function `previous_level`.
 
-In the case of hydropower node, we can distinguish the following cases:
+In the case of hydrogen storage nodes, we can distinguish the following cases:
 
 1. The first operational period in the first representative period in any investment period (given by ``typeof(t_{prev}) = typeof(t_{rp, prev})`` and ``typeof(t_{inv,prev}) = NothingPeriod``).
    In this situation, we can distinguish three cases, the time structure does not include representative periods:
@@ -306,7 +306,7 @@ In the case of hydropower node, we can distinguish the following cases:
    \end{aligned}
    ```
 
-2. The first operational period in subsequent representative periods in any investment period (given by ``typeof(t_{prev}) = nothing``) f the the storage behavior is given as [`CyclicStrategic`](@extref EnergyModelsBase.CyclicStrategic):\
+2. The first operational period in subsequent representative periods in any investment period (given by ``typeof(t_{prev}) = nothing``) if the storage behavior is given as [`CyclicStrategic`](@extref EnergyModelsBase.CyclicStrategic):\
 
    ```math
    \begin{aligned}
@@ -341,7 +341,7 @@ The number of compressors ``n_{comp}`` are calculated as
 n_{comp} = ceil\left(\frac{\log PR_{tot}}{\log PR_{max}}\right)
 ```
 
-in which ``PR_{tot} = p_{max}/p_{min}`` and ``PR_{max}`` is a user specified maximum pressure ratio.
+in which ``PR_{tot} = p_{max}/p_{in}`` with the inlet pressure ``p_{in}`` given by the field `p_charge` and ``PR_{max} = 2.5`` is the maximum pressure ratio per compression stage (hard-coded).
 The utilized pressure ratio is then given as
 
 ```math
@@ -365,9 +365,11 @@ Given the formulation, it is possible that some pressures are included twice and
 Hence, the ``\hat{\textbf{p}}`` is sorted and all duplicates are removed resulting in ``n_p`` break points.
 
 The required relative compression energy at each breakpoint ``\hat{W}_p`` is then calculated using the function [`energy_curve`](@ref EnergyModelsHydrogen.energy_curve) as described on *[Compression train](@ref aux-p_calc-train)*.
+The function `constraints_flow_in` of [`HydrogenStorage`](@ref) uses the hard-coded values ``M = 2.02`` g/mol for the molar mass and ``\text{LHV} = 120`` MJ/kg for the lower heating value.
+It also uses the default efficiency ``\eta = 0.7`` of `energy_curve`.
 
 The implementation through *[Special Ordered Sets of Type 2 constraints](https://jump.dev/JuMP.jl/stable/manual/constraints/#Special-Ordered-Sets-of-Type-2)* requires the introduction of an auxiliary variable ``\lambda \in [0,1]``
-which is indexed over all operational periods ``t \\in T`` and all break points given by ``1, \ldots, n_p``.
+which is indexed over all operational periods ``t \in T`` and all break points given by ``1, \ldots, n_p``.
 The required constraints are subsequently given by
 
 ```math

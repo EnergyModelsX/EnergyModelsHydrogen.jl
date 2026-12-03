@@ -9,7 +9,7 @@
 
 Function for creating operational limits of an [`AbstractHydrogenNetworkNode`](@ref).
 
-The operational limits limit the capacity usage of the electrolyzer node between a minimimum
+The operational limits limit the capacity usage of the electrolyzer node between a minimum
 and maximum load based on the installed capacity.
 
 ## TODO:
@@ -44,7 +44,7 @@ end
     )
 
 Method for creating the constraints on the `:stor_level`, `:stor_charge_use`, and
-`:stor_discharge_use` variables for a [`AbstractH2Storage`](@ref) node.
+`:stor_discharge_use` variables for an [`AbstractH2Storage`](@ref) node.
 
 The discharge `:stor_discharge_use` is limited by the installed charging capacity
 `stor_charge_inst` and the multiplier `discharge_charge` due to the limitations given by the

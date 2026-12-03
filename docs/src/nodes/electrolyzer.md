@@ -15,12 +15,12 @@ Furthermore, it results in an improved efficiency as it resets the degradation.
     As an example, consider the following time structure:
 
     ```julia
-    𝒯 = TwoLevel(1, 2, SimpleTimes(24, 1); 8760.0)
+    𝒯 = TwoLevel(1, 2, SimpleTimes(24, 1); op_per_strat = 8760.0)
     ```
 
     which corresponds to modelling a strategic period with a duration of 2 years and 24 operational periods with a duration of 1 h each.
     In this situation, the maximum achievable degradation and stack utilization is given by the degradation after 24 hours of usage while theoretically it would be possible to have in the second year of the strategic period a total previous usage of 17 496 hours.
-    This is an optimistic treatment of the behavior while maintaining the degradation change within the given `SimpeTimes` structure.
+    This is an optimistic treatment of the behavior while maintaining the degradation change within the given `SimpleTimes` structure.
 
     However, when using representative periods, we do account for the multiplier for `SimpleTimes` structures as the core assumption is that the individual time structure within a representative period is repeated.
 
@@ -64,7 +64,7 @@ The standard fields are given as:
   In the current version of electrolysis, it is only relevant for additional investment data when [`EnergyModelsInvestments`](https://energymodelsx.github.io/EnergyModelsInvestments.jl/stable/) is used.
 
 !!! warning "Capacity, opex, input and output"
-    The fields `capacity` `opex_var`, `opex_fixed`, `input` and `output` dictionaries are directly linked.
+    The fields `cap`, `opex_var`, `opex_fixed`, `input` and `output` dictionaries are directly linked.
 
     Consider a 10 MWₑₗ electrolyzer which has a maximum electricity input of 10 MW, and variable OPEX of 5 €/MWhₕ₂ (defined _via_ the produced hydrogen), a fixed OPEX of 20000 €/MWₑₗ (defined _via_ the electricity capacity), and an efficiency of 69 %.
     In this situation, you would specify the input as
@@ -81,20 +81,20 @@ The standard fields are given as:
 
 ### [Additional fields](@id nodes-elec-fields-new)
 
-- **`load_limits::LoadLimits`**:\
+- **`load_limits::AbstractLoadLimits`**:\
   The `load_limits` specify the lower and upper limit for operating the electrolyzer.
   These limits are included through the type [`LoadLimits`](@ref) and correspond to a fraction of the installed capacity as described in *[Limiting the load](@ref lib-pub-add-load_limit)*.\
-  The lower limit has to be non-negative while the upper limit has to be higher than the lower limit.
+  The lower limit has to be non-negative while the upper limit has to be higher than or equal to the lower limit.
 - **`degradation_rate::Real`**:\
   The degradation rate is the reduction in efficiency of the electrolyser due to utilization.
   It has to be provided as a percentage drop in efficiency in 1000 times the length of an operational duration (see *[Utilize `TimeStruct`](@extref EnergyModelsBase how_to-utilize_TS-struct-sp)* for an explanation).
   If a duration of 1 in an operational period corresponds to an hour, then the unit is %/1000h.\
-  The degradation rate has to be given as ``[0, 1)``.
+  The degradation rate has to be given as ``[0, 100)``.
 - **`stack_replacement_cost::TimeProfile`**:\
   The stack replacement cost corresponds to the costs associated with stack replacement.
   It is smaller than the capital expenditures as only the stack has to be replaced.
   The cost is included in the fixed operational cost variable in the investment period in which stack replacement occurs.\
-  It is important to note that you can only use `FixedProfile` or `StrategicProfile` for the stack replacment cost, but not `RepresentativeProfile` or `OperationalProfile`.
+  It is important to note that you can only use `FixedProfile` or `StrategicProfile` for the stack replacement cost, but not `RepresentativeProfile` or `OperationalProfile`.
   In addition, all values have to be non-negative.
 - **`stack_lifetime::Real`**:\
   The stack lifetime affects when the stack has to be replaced.
@@ -112,7 +112,7 @@ with square brackets, while functions are represented as
 
 ``func\_example(index_1, index_2)``
 
-with parantheses.
+with parentheses.
 
 ### [Variables](@id nodes-elec-math-var)
 
@@ -136,7 +136,7 @@ Electrolyzer nodes declare in addition several variables through dispatching on 
 These variables are:
 
 - ``\texttt{elect\_on\_b}[n_{el}, t]``: State of electrolyser node ``n_{el}`` in operational period ``t``.\
-  This variable is a ***binary*** variable which indiciates whether the electrolyser is on (1) or off (0).
+  This variable is a ***binary*** variable which indicates whether the electrolyser is on (1) or off (0).
   It is used in the calculation of the stack degradation and the lifetime of the electrolyser stack.
 - ``\texttt{elect\_prev\_use}[n_{el}, t]``: Usage of electrolyser node ``n_{el}`` up to operational period ``t``.\
   The usage of the electrolyser node always corresponds to the accumulated usage since the beginning or the last stack replacement up to the previous period.
@@ -149,10 +149,10 @@ These variables are:
 - ``\texttt{elect\_use\_rp}[n_{el}, t_{rp}]``: Usage of electrolyser node ``n_{el}`` in representative period ``t_{rp}``.\
   This variable denotes the total usage within a representative period, if the chosen `TimeStructure` includes `RepresentativePeriods`.
 - ``\texttt{elect\_stack\_replace\_b}[n_{el}, t_{inv}]``: Indicator variable of electrolyser node ``n_{el}`` in investment period ``t_{inv}`` for stack replacement.\
-  This variable is a ***binary*** variable which indiciates whether stack replacement is occuring at the beginning of  investment period ``t_{inv}`` (1) or not (0).
+  This variable is a ***binary*** variable which indicates whether stack replacement is occurring at the beginning of investment period ``t_{inv}`` (1) or not (0).
 - ``\texttt{elect\_efficiency\_penalty}[n_{el}, t]``: Efficiency penalty of electrolyser node ``n_{el}`` in operational period ``t``.\
   The efficiency penalty is calculated irrespectively whether you use a [`SimpleElectrolyzer`](@ref) or an [`Electrolyzer`](@ref) node.
-  It is a multiplicator for the efficiency for hydrogen production and reset in the investment period in which stack replacement is occuring.
+  It is a multiplicator for the efficiency for hydrogen production and reset in the investment period in which stack replacement is occurring.
 
 !!! note "Units for usage variables"
     The variables ``\texttt{elect\_prev\_use}[n_{el}, t]``, ``\texttt{elect\_use\_sp}[n_{el}, t_{inv}]``, and ``\texttt{elect\_use\_rp}[n_{el}, t_{rp}]`` have the same unit.
@@ -208,7 +208,7 @@ outputs(n_{el}, p) \times \texttt{cap\_use}[n_{el}, t]
 \qquad \forall p \in outputs(n_{el}) \setminus \{\text{CO}_2\}
 ```
 
-while the [`Electrolyzer`](@ref) node dispatches on the  function `constraints_flow_out` to incorporate the efficiency penalty:
+while the [`Electrolyzer`](@ref) node dispatches on the function `constraints_flow_out` to incorporate the efficiency penalty:
 
 ```math
 \begin{aligned}
@@ -267,7 +267,7 @@ The efficiency penalty is calculated as:
 \end{aligned}
 ```
 
-It corresponds to a linear degradation depending on how much the electrolzer is utilized.
+It corresponds to a linear degradation depending on how much the electrolyzer is utilized.
 The division by 100 is necessary as the rate is defined as percentage value.
 
 The fixed operating expenses include the stack replacement:
@@ -286,10 +286,10 @@ opex\_fixed(n_{el}, t_{inv}) \times \texttt{cap\_inst}[n_{el}, first(t_{inv})] +
 
 There are two contributors to the fixed operating expenses,
 
-1. the standed fixed operating expenses and
+1. the standard fixed operating expenses and
 2. the cost for stack replacement.
 
-The first contributions is similar to the standard function to the function [`constraints_opex_fixed`](@extref EnergyModelsBase.constraints_opex_fixed).
+The first contribution is similar to the standard function [`constraints_opex_fixed`](@extref EnergyModelsBase.constraints_opex_fixed).
 
 The second contribution corresponds to the cost of stack replacement.
 The overall contribution is divided by the value of the function ``duration\_strat(t_{inv})`` as the variable ``\texttt{opex\_fixed}[n_{el}, t_{inv}]`` is multiplied with the same value in the objective function.
@@ -307,7 +307,7 @@ opex\_fixed(n_{el}, t_{inv}) \times \texttt{cap\_inst}[n_{el}, first(t_{inv})] +
 
 resulting in a bilinear term of a binary and continuous variable.
 As outlined above, this bilinear term can be reformulated as linear problem, see *[Linear reformulation](@ref  aux-lin_reform-bin_con)*.
-The implementation uses the function `EnergyModesHydrogen.multiplication_variables()` for determining which approach should be chosen.
+The implementation uses the function `EnergyModelsHydrogen.multiplication_variables()` for determining which approach should be chosen.
 
 ##### [Electrolyzer use constraints](@id nodes-elec-math-con-add-use)
 
@@ -327,18 +327,18 @@ In addition, we add the constraint on the stack lifetime.
 ```math
 \begin{aligned}
 stack\_&lifetime(n) / 1000 \geq \\ &
-\texttt{elect\_prev\_use\_sp}[n_{el}, t]_{inv}  + \texttt{elect\_use\_sp}[n_{el}, t_{inv}] \times duration\_strat(t_{inv})
+\texttt{elect\_prev\_use\_sp}[n_{el}, t_{inv}] + \texttt{elect\_use\_sp}[n_{el}, t_{inv}] \times duration\_strat(t_{inv})
 \end{aligned}
 ```
 
-The previous usage up the current investment period ``t_{inv}`` is calculated through the function `constraints_usage_sp`.
+The previous usage up to the current investment period ``t_{inv}`` is calculated through the function `constraints_usage_sp`.
 In the first investment period, the previous usage is fixed to a value of 0:
 
 ```math
 \texttt{elect\_prev\_use\_sp}[n_{el}, t_{inv}] = 0
 ```
 
-while the implementation within subsequent investment periods require considering potential stack replacement.
+while the implementation within subsequent investment periods requires considering potential stack replacement.
 This is achieved through introducing the auxiliary variable ``\texttt{aux\_var}`` given by
 
 ```math
@@ -358,7 +358,7 @@ The previous usage in the subsequent investment periods is then given by
 \end{aligned}
 ```
 
-using a direct implememtation of the linear reformulation explained in the section *[linear reformulation](@ref  aux-lin_reform-bin_con)*
+using a direct implementation of the linear reformulation explained in the section *[linear reformulation](@ref  aux-lin_reform-bin_con)*
 
 ```math
 \begin{aligned}
@@ -378,7 +378,7 @@ using a direct implememtation of the linear reformulation explained in the secti
 in which the upper bound ``ub`` is either the installed capacity or the maximum installed capacity, depending on whether the electrolyzer includes investments, or not.
 These constraints enforce that if stack replacement occurs, that is ``\texttt{elect\_stack\_replace\_b} = 1``, ``\texttt{elect\_prev\_use\_sp}`` is reset to a value of 0.
 
-If the `TimeStructure` includes representative periods, then the usage in each representative period ``t_{rp}`` is calculated (in the function `constraints_usage_sp_iterate`):
+If the `TimeStructure` includes representative periods, then the usage in each representative period ``t_{rp}`` is calculated (in the function `constraints_usage_iterate`):
 
 ```math
 \texttt{elect\_use\_rp}[n_{el}, t_{rp}] \times 1000 = \sum_{t \in t_{rp}}\texttt{elect\_on\_b}[n_{el}, t]
@@ -389,11 +389,11 @@ The declaration of the actual constraint for the previous usage can be different
 
 1. In the first operational period (in the first representative period) in the first investment period:\
    The variable ``\texttt{elect\_prev\_use}`` is fixed to 0.
-2. In the first operational period (in the first representative period) in subsquent investment periods:\
+2. In the first operational period (in the first representative period) in subsequent investment periods:\
    The constraint is given as
 
    ```math
-   \texttt{elect\_previous\_use}[n_{el}, t] = \texttt{elect\_prev\_use\_sp}[n_{el}, t_{inv}]
+   \texttt{elect\_prev\_use}[n_{el}, t] = \texttt{elect\_prev\_use\_sp}[n_{el}, t_{inv}]
    ```
 
 3. In the first operational period in subsequent representative period:\
@@ -401,7 +401,7 @@ The declaration of the actual constraint for the previous usage can be different
 
    ```math
    \begin{aligned}
-   \texttt{elect\_}&\texttt{previous\_use}[n_{el}, t] = \\ &
+   \texttt{elect\_}&\texttt{prev\_use}[n_{el}, t] = \\ &
    \texttt{elect\_prev\_use}[n_{el}, first(t_{rp,prev})] +
    \texttt{elect\_use\_rp}[n_{el}, t_{rp,prev}]
    \end{aligned}
@@ -412,7 +412,7 @@ The declaration of the actual constraint for the previous usage can be different
 
    ```math
    \begin{aligned}
-   \texttt{elect\_}&\texttt{previous\_use}[n_{el}, t] = \\ &
+   \texttt{elect\_}&\texttt{prev\_use}[n_{el}, t] = \\ &
    \texttt{elect\_prev\_use}[n_{el}, t_{prev}] +
    duration(t_{prev}) \times \texttt{elect\_on\_b}[n, t_{prev}]/1000
    \end{aligned}
