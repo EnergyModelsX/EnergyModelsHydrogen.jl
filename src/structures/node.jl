@@ -276,7 +276,14 @@ Parameters when no ramping constraints should be included.
 struct RampNone <: AbstractRampParameters
 end
 
-UnionRampDown = Union{RampBi, RampDown}
+"""
+    const UnionRampDown
+
+Union of the ramping parameters that limit the negative rate of change, *i.e.*,
+[`RampBi`](@ref) and [`RampDown`](@ref).
+"""
+const UnionRampDown = Union{RampBi, RampDown}
+
 """
     ramp_down(ramp_param::UnionRampDown)
     ramp_down(ramp_param::UnionRampDown, t)
@@ -287,7 +294,13 @@ Returns the maximum negative rate of change of UnionRampDown `ramp_param` as `Ti
 ramp_down(ramp_param::UnionRampDown) = ramp_param.down
 ramp_down(ramp_param::UnionRampDown, t) = ramp_param.down[t]
 
-UnionRampUp = Union{RampBi, RampUp}
+"""
+    const UnionRampUp
+
+Union of the ramping parameters that limit the positive rate of change, *i.e.*,
+[`RampBi`](@ref) and [`RampUp`](@ref).
+"""
+const UnionRampUp = Union{RampBi, RampUp}
 
 """
     ramp_up(ramp_param::UnionRampUp)
@@ -362,13 +375,13 @@ technology descriptions.
       operational period.
 """
 struct Reformer <: AbstractReformer
-	id::Any
-	cap::TimeProfile
-	opex_var::TimeProfile
-	opex_fixed::TimeProfile
-	input::Dict{Resource, Real}
-	output::Dict{Resource, Real}
-	data::Array{ExtensionData}
+    id::Any
+    cap::TimeProfile
+    opex_var::TimeProfile
+    opex_fixed::TimeProfile
+    input::Dict{Resource, Real}
+    output::Dict{Resource, Real}
+    data::Array{ExtensionData}
 
     load_limits::AbstractLoadLimits
 
