@@ -1,0 +1,9 @@
+power:
+  type: ResourceCarrier
+  co2_intensity: 0
+H2:
+  type: ResourceCarrier
+  co2_intensity: 0
+CO2:
+  type: ResourceEmit
+  co2_intensity: 1.0

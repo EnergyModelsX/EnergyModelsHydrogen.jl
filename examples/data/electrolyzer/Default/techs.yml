@@ -1,0 +1,5 @@
+direct_link: &default_direct
+  type: Direct
+  formulation: Linear
+  to:
+  from:

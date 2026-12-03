@@ -1,0 +1,4 @@
+emission_limit:
+  CO2: 1e6
+emission_price:
+  CO2: 0

@@ -1,0 +1,67 @@
+techs:
+  electricity_source:
+    type: RefSource
+    capacity: 100
+    OPEX_variable: Default/time_series/el_price.csv
+    OPEX_fixed: 0
+    output:
+      power: 1
+  electrolyzer:
+    type: SimpleElectrolyzer
+    capacity: 50
+    OPEX_variable: 5
+    OPEX_fixed: 0
+    input:
+      power: 1
+    output:
+      H2: 0.69
+    load_limits_type: LoadLimits
+    minimum_load: 0.2
+    maximum_load: 1.0
+    degradation_rate: 0.1
+    stack_replacement_cost: 1.5e5
+    stack_lifetime: 65000
+  h2_storage:
+    type: SimpleHydrogenStorage
+    storage_behavior: CyclicStrategic
+    charge_parameters_type: StorCap
+    charge_capacity: 10
+    level_parameters_type: StorCap
+    level_capacity: 100
+    resource_stored: H2
+    input:
+      H2: 1
+      power: 0.01
+    output:
+      H2: 1
+    discharge_to_charge: 2.0
+    level_to_charge: 10.0
+  h2_demand:
+    type: RefSink
+    capacity: 25
+    penalty_surplus: 0
+    penalty_deficit: 200
+    input:
+      H2: 1
+
+links:
+  electricity_source-electrolyzer:
+    <<: *default_direct
+    from: electricity_source
+    to: electrolyzer
+  electricity_source-h2_storage:
+    <<: *default_direct
+    from: electricity_source
+    to: h2_storage
+  electrolyzer-h2_storage:
+    <<: *default_direct
+    from: electrolyzer
+    to: h2_storage
+  electrolyzer-h2_demand:
+    <<: *default_direct
+    from: electrolyzer
+    to: h2_demand
+  h2_storage-h2_demand:
+    <<: *default_direct
+    from: h2_storage
+    to: h2_demand

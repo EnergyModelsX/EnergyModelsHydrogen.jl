@@ -21,4 +21,8 @@ include(joinpath(exdir, "electrolyzer.jl"))
 
 # Include the following code into the Julia REPL to run the H₂ storage example
 include(joinpath(exdir, "h2_storage.jl"))
+
+# Include the following code into the Julia REPL to run the electrolyzer example with the
+# case read from input files through EnergyModelsInputs
+include(joinpath(exdir, "electrolyzer_input.jl"))
 ```
