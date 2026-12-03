@@ -323,3 +323,43 @@ end
         finalize(backend(m).optimizer.model)
     end
 end
+
+# Test set for the outer constructors with `Int` inputs
+@testset "Constructors with Int inputs" begin
+    stor_simple(dc, lc) = SimpleHydrogenStorage{CyclicStrategic}(
+        "H₂ storage",
+        StorCapOpexVar(FixedProfile(5), FixedProfile(1)),
+        StorCap(FixedProfile(100)),
+        h2,
+        Dict(h2 => 1, power => 0.01),
+        Dict(h2 => 1),
+        dc,
+        lc,
+    )
+    stor_full(dc, lc, p_min, p_charge, p_max) = HydrogenStorage{CyclicStrategic}(
+        "Storage",
+        StorCapOpexVar(FixedProfile(5), FixedProfile(1)),
+        StorCap(FixedProfile(100)),
+        h2,
+        power,
+        dc,
+        lc,
+        p_min,
+        p_charge,
+        p_max,
+    )
+
+    n_simple = stor_simple(2, 20)
+    n_simple_f = stor_simple(2.0, 20.0)
+    @test EMH.discharge_charge(n_simple) === EMH.discharge_charge(n_simple_f)
+    @test EMH.level_charge(n_simple) === EMH.level_charge(n_simple_f)
+    @test isa(EMH.discharge_charge(n_simple), Float64)
+    @test isa(EMH.level_charge(n_simple), Float64)
+
+    n_full = stor_full(2, 20, 30, 30, 150)
+    n_full_f = stor_full(2.0, 20.0, 30.0, 30.0, 150.0)
+    for f ∈ [EMH.discharge_charge, EMH.level_charge, EMH.p_min, EMH.p_charge, EMH.p_max]
+        @test isa(f(n_full), Float64)
+        @test f(n_full) === f(n_full_f)
+    end
+end
