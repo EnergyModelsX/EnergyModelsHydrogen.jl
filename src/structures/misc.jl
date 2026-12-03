@@ -48,22 +48,23 @@ within a strategic period of an [`ElecPeriods`](@ref) `pers`.
 is_last(pers::ElecPeriods) = pers.last
 
 """
-    mutable struct RefPeriods{S<:Union{TS.OperationalPeriod, Nothing}}
+    mutable struct RefPeriods{S<:Union{TS.TimePeriod, Nothing}}
 
 Contains information for calculating the constraints for [`Reformer`](@ref) node types.
 
 # Fields
 - **`previous::S`** is the previous operational period received from the
   [`withprev`](@extref TimeStruct.withprev) iterator.
-- **`current::TS.OperationalPeriod`** is the current operational period.
-- **`last::TS.OperationalPeriod`** is the last operational period in the current
-  `SimpleTimes` structure within a strategic period (or representative period, if present,
-  or operational scenario, if present).
+- **`current::TS.TimePeriod`** is the current operational period. It is an
+  `OperationalPeriod` for a `TwoLevel` and a `TreePeriod` for a `TwoLevelTree`.
+- **`last::TS.TimePeriod`** is the last operational period in the current `SimpleTimes`
+  structure within a strategic period (or representative period, if present, or operational
+  scenario, if present).
 """
-mutable struct RefPeriods{S<:Union{TS.OperationalPeriod, Nothing}}
+mutable struct RefPeriods{S<:Union{TS.TimePeriod, Nothing}}
     previous::S
-    current::TS.OperationalPeriod
-    last::TS.OperationalPeriod
+    current::TS.TimePeriod
+    last::TS.TimePeriod
 end
 
 """

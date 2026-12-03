@@ -1,3 +1,6 @@
+get_var_cap(m, n, t) = m[:cap_inst][n, t]
+get_var_cap(m, n, t::TS.AbstractStrategicPeriod) = m[:cap_current][n, t]
+
 function EMH.multiplication_variables(
     m,
     n::EMH.AbstractHydrogenNetworkNode,
@@ -6,11 +9,7 @@ function EMH.multiplication_variables(
     modeltype::AbstractInvestmentModel
 )
     if EMI.has_investment(n)
-        if isa(𝒯, TwoLevel)
-            var_cont = @expression(m, [t ∈ 𝒯], m[:cap_inst][n, t])
-        else
-            var_cont = @expression(m, [t ∈ 𝒯], m[:cap_current][n, t])
-        end
+        var_cont = @expression(m, [t ∈ 𝒯], get_var_cap(m, n, t))
 
         # Calculate linear reformulation of the multiplication of `cap_inst * var_b`.
         # This is achieved through the introduction of an auxiliary variable

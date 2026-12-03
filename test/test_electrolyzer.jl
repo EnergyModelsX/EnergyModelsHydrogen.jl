@@ -1014,23 +1014,6 @@ end
             exp_cost = 13 * 5 * 100 + 17 * 5 * 100 + 21 * 5 * 200 + 50 * 3.1 * 400
             @test objective_value(m) ≈
                 -((exp_cost + 10) * 1 + (exp_cost + 10 + 1250) * 2 + 12000 * 5)
-
-            # FIXME: `multiplication_variables` selects `cap_inst` only for a `TwoLevel`, so
-            #        a `TwoLevelTree` takes the branch with `cap_current`, which is indexed
-            #        by strategic periods, and throws a `KeyError`. Replace `@test_throws
-            #        KeyError elec_model(; …)` by `m, case, modeltype = elec_optimize(; …)`
-            #        and tests of the investments once the variable is selected by the
-            #        period type of `𝒯`
-            # - EMH.multiplication_variables(m, n::AbstractHydrogenNetworkNode, 𝒯::TimeStructure, var_b, modeltype::AbstractInvestmentModel)
-            ops = SimpleTimes([100, 100, 200, 200, 200])
-            𝒯_tree = TwoLevelTree(
-                TreeNode(1, ops, [TreeNode(2, ops), TreeNode(2, ops)]);
-                op_per_strat = 800.0,
-            )
-            data = ExtensionData[inv_data]
-            modeltype = elec_inv_modeltype
-            kwargs = (; 𝒯 = 𝒯_tree, data, cap = FixedProfile(0), modeltype)
-            @test_throws KeyError elec_model(; kwargs...)
         end
 
         @testset "Without data" begin
