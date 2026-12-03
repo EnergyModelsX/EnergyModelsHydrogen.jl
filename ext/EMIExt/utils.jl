@@ -1,5 +1,5 @@
-capacity_variable(m, n, t) = m[:cap_inst][n, t]
-capacity_variable(m, n, t::TS.AbstractStrategicPeriod) = m[:cap_current][n, t]
+get_var_cap(m, n, t) = m[:cap_inst][n, t]
+get_var_cap(m, n, t::TS.AbstractStrategicPeriod) = m[:cap_current][n, t]
 
 function EMH.multiplication_variables(
     m,
@@ -9,7 +9,7 @@ function EMH.multiplication_variables(
     modeltype::AbstractInvestmentModel
 )
     if EMI.has_investment(n)
-        var_cont = @expression(m, [t ∈ 𝒯], capacity_variable(m, n, t))
+        var_cont = @expression(m, [t ∈ 𝒯], get_var_cap(m, n, t))
 
         # Calculate linear reformulation of the multiplication of `cap_inst * var_b`.
         # This is achieved through the introduction of an auxiliary variable
