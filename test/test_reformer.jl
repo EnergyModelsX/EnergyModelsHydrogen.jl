@@ -3,8 +3,7 @@ ng = ResourceCarrier("CH₄", 0.0)
 h2 = ResourceCarrier("H₂", 0.0)
 co2 = ResourceEmit("CO₂", 1.0)
 
-# Declare a test subtype of `AbstractReformer` that has no methods for variables and
-# constraints
+# Declare a test subtype of `AbstractReformer` that has no methods of its own
 struct RefTestReformer <: EMH.AbstractReformer
     id::Any
     cap::TimeProfile
@@ -312,18 +311,6 @@ end
         @test_throws MethodError EMH.RefPeriods(nothing, t_a, t_c)
         @test_throws MethodError EMH.RefPeriods(t_a, t_b, t_c)
     end
-
-    # Test that a subtype of `AbstractReformer` gets no variables of a reformer, as the
-    # model is built without methods for the subtype
-    @testset "Extension of AbstractReformer" begin
-        # FIXME: `variables_node` is defined for `Vector{Reformer}` only, so a subtype gets
-        # no variables. Replace `@test !haskey(object_dictionary(m), :ref_on_b)` by
-        # `@test haskey(object_dictionary(m), :ref_on_b)` once it is defined for
-        # `AbstractReformer`
-        # - EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{Reformer}, 𝒯::TimeStructure, modeltype::EnergyModel)
-        m, case, modeltype = ref_model(; ref_type = RefTestReformer)
-        @test !haskey(object_dictionary(m), :ref_on_b)
-    end
 end
 
 # Test that all constructors of the parameter types of a `Reformer` result in the same
@@ -359,13 +346,13 @@ end
         ref_pers = ref_period_data(n, 𝒯)
 
         # Test that the states of the reformer are binary variables
-        # - EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{Reformer}, 𝒯::TimeStructure, modeltype::EnergyModel)
+        # - EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{<:AbstractReformer}, 𝒯::TimeStructure, modeltype::EnergyModel)
         @test all(
             is_binary(m[state][n, t])
         for t ∈ 𝒯, state ∈ [:ref_off_b, :ref_start_b, :ref_on_b, :ref_shut_b])
 
         # Test that exactly one state is active in each operational period
-        # - EMB.create_node(m, n::Reformer, 𝒯::TimeStructure, 𝒫, modeltype::EnergyModel)
+        # - EMB.create_node(m, n::AbstractReformer, 𝒯::TimeStructure, 𝒫, modeltype::EnergyModel)
         @test all(
             isapprox(
                 var_off[t] + var_start[t] + var_on[t] + var_shut[t],
@@ -386,7 +373,7 @@ end
 
         # Test the cyclic sequence of the states: a state requires its predecessor in the
         # previous period (off, start-up, on, shutdown, off)
-        # - EMH.constraints_state_seq(m, n::Reformer, ref_pers::RefPeriods, state_a::Symbol, state_b::Symbol, modeltype::EnergyModel)
+        # - EMH.constraints_state_seq(m, n::AbstractReformer, ref_pers::RefPeriods, state_a::Symbol, state_b::Symbol, modeltype::EnergyModel)
         @test all(
             var_off[t_prev] ⪆ var_start[t] - var_start[t_prev]
         for (; t_prev, t) ∈ ref_pers)
@@ -402,7 +389,7 @@ end
 
         # Test the minimum times of the states: the time in the state within the chunk
         # that follows the period is at least the minimum time if the state is entered
-        # - EMH.constraints_state_time_iter(m, n::Reformer, per, t_last, ::Type{<:SimpleTimes}, modeltype::EnergyModel)
+        # - EMH.constraints_state_time_iter(m, n::AbstractReformer, per, t_last, ::Type{<:SimpleTimes}, modeltype::EnergyModel)
         @test all(
             sum(var_start[θ] * duration(θ) for θ ∈ chunk_start) ⪆
                 EMH.time_startup(n, t) * (var_start[t] - var_start[t_prev])
@@ -419,7 +406,7 @@ end
         # Test the limits on the rate of change of the usage per duration of the installed
         # capacity while the reformer is on in both periods, for the types of limits that
         # include the positive or the negative change
-        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        # - EMH.constraints_rate_of_change(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::EnergyModel)
         ref_pers_on = filter(ref_pers) do p
             round(var_on[p.t]) == 1 && round(var_on[p.t_prev]) == 1
         end
@@ -439,7 +426,7 @@ end
         # Test that the variable OPEX of a strategic period is the sum of the variable OPEX
         # of the usage and the costs of the states start-up, shutdown, and offline, which
         # are charged per unit of the installed capacity
-        # - EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+        # - EMB.constraints_opex_var(m, n::AbstractReformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
         @test all(
             isapprox(
                 var_opex[t_inv],
@@ -511,7 +498,7 @@ end
         # Sp1: on, shutdown, offline, start-up, on in the cyclic order, the minimum times
         #      1, 2, and 2 are met by the periods 2, 3, and 4 (duration 1, 2, and 2)
         # Sp2: on in all periods
-        # - EMH.constraints_state_seq(m, n::Reformer, ref_pers::RefPeriods, state_a::Symbol, state_b::Symbol, modeltype::EnergyModel)
+        # - EMH.constraints_state_seq(m, n::AbstractReformer, ref_pers::RefPeriods, state_a::Symbol, state_b::Symbol, modeltype::EnergyModel)
         exp_val = Dict(
             :ref_on_b => StrategicProfile([
                 OperationalProfile([1, 0, 0, 0, 1]),
@@ -547,7 +534,7 @@ end
 
         # Test the variable OPEX of the usage
         # Sp2: 1 * (4 + 1 + 2 * 4 + 2 * 4 + 2 * 4) = 29 for the usage
-        # - EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+        # - EMB.constraints_opex_var(m, n::AbstractReformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
         exp_val = StrategicProfile([18, 29])
         @test var_opex[t_inv_2] ≈ exp_val[t_inv_2] atol = TEST_ATOL
 
@@ -582,7 +569,7 @@ end
         #      cheapest state
         # Sp2: the shutdown takes two periods, the offline state the required two periods,
         #      and the start-up the remaining single period
-        # - EMH.constraints_state_time_iter(m, n::Reformer, per, t_last, ::Type{<:SimpleTimes}, modeltype::EnergyModel)
+        # - EMH.constraints_state_time_iter(m, n::AbstractReformer, per, t_last, ::Type{<:SimpleTimes}, modeltype::EnergyModel)
         exp_val = Dict(
             :ref_on_b => StrategicProfile([
                 OperationalProfile([1, 0, 0, 0, 0, 0, 1]),
@@ -645,7 +632,7 @@ end
         # Sp2: the increase from period 5 to period 1 (duration 1) is limited to 1, so the
         #      usage is 2 in period 1, as 3 requires a surplus 1 in period 5 (duration 2)
         #      that costs 9 and saves 6.5
-        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        # - EMH.constraints_rate_of_change(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::EnergyModel)
         exp_val = StrategicProfile([
             OperationalProfile([1, 2, 4, 4, 4]),
             OperationalProfile([2, 1, 1, 1, 1]),
@@ -673,7 +660,7 @@ end
         #      the usage is 3 in period 2
         # Sp2: the decrease from period 5 to period 1 (duration 1) is limited to 1, so the
         #      usage is 3 in period 1 and 2 in period 2, as that decrease is limited to 1
-        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        # - EMH.constraints_rate_of_change(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::EnergyModel)
         exp_val = StrategicProfile([
             OperationalProfile([4, 3, 1, 1, 1]),
             OperationalProfile([3, 2, 1, 1, 4]),
@@ -703,7 +690,7 @@ end
         # Sp1: the limit is lifted for changes at which the reformer is not on in both
         #      periods, so the usage jumps to 0 after the shutdown in period 2 and to 4
         #      after the start-up in period 5
-        # - EMH.ramp_disjunct(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        # - EMH.ramp_disjunct(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::EnergyModel)
         exp_val = StrategicProfile([
             OperationalProfile([4, 0, 0, 0, 4]),
             OperationalProfile([4, 4, 2, 4, 4]),
@@ -716,7 +703,7 @@ end
         # Sp2: the decrease to period 3 and the increase from it (duration 2) are limited
         #      to 2, so the usage is 2 in period 3, as 1 requires a deficit 1 and 2 in
         #      periods 2 and 4 that costs 19.5 net and saves 9
-        # - EMH.constraints_rate_of_change(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+        # - EMH.constraints_rate_of_change(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::EnergyModel)
         @test all(
             isapprox(var_use[t], exp_val[t]; atol = TEST_ATOL)
         for t ∈ t_inv_2)
@@ -767,8 +754,8 @@ end
             #             the usage is 2 in period 1, as 3 requires a surplus 1 in the
             #             periods 2 and 6 that costs 9 and saves 6.5
             # Scenario 2: on in the periods 4 and 5 with the demand 4
-            # - EMH.constraints_rate_of_change_iterate(m, n::Reformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
-            # - EMH.constraints_rate_of_change_iterate(m, n::Reformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
+            # - EMH.constraints_rate_of_change_iterate(m, n::AbstractReformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
+            # - EMH.constraints_rate_of_change_iterate(m, n::AbstractReformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
             exp_val = profile([
                 OperationalProfile([2, 1, 1, 1, 1, 1]),
                 OperationalProfile([0, 0, 0, 4, 4, 0]),
@@ -783,10 +770,10 @@ end
             #             lasts until period 1, followed by offline in period 2 and start-up
             #             in period 3, which is cheaper (1 + 1 + 0.5 + 2) than staying on
             #             at the minimum load in the periods 6 to 3 (18)
-            # - EMH.constraints_state_seq_iter(m, n::Reformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
-            # - EMH.constraints_state_seq_iter(m, n::Reformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
-            # - EMH.constraints_state_time_iter(m, n::Reformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
-            # - EMH.constraints_state_time_iter(m, n::Reformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
+            # - EMH.constraints_state_seq_iter(m, n::AbstractReformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
+            # - EMH.constraints_state_seq_iter(m, n::AbstractReformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
+            # - EMH.constraints_state_time_iter(m, n::AbstractReformer, per, _, ::Type{<:OperationalScenarios}, modeltype::EnergyModel)
+            # - EMH.constraints_state_time_iter(m, n::AbstractReformer, per, _, ::Type{<:RepresentativePeriods}, modeltype::EnergyModel)
             exp_val = Dict(
                 :ref_on_b => profile([
                     OperationalProfile([1, 1, 1, 1, 1, 1]),
@@ -888,7 +875,7 @@ end
 
             # Test the capacity usage of Sp2
             # Sp2: the reformer stays on and the decrease to period 2 is limited to 1
-            # - EMH.ramp_disjunct(m, n::Reformer, ref_pers::RefPeriods, modeltype::AbstractInvestmentModel)
+            # - EMH.ramp_disjunct(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::AbstractInvestmentModel)
             @test all(
                 isapprox(var_use[t], exp_val[t]; atol = TEST_ATOL)
             for t ∈ t_inv_2)
@@ -897,7 +884,7 @@ end
             # Sp1: 18 as in the base case, as the products of the capacity and the states
             #      are reformulated exactly
             # Sp2: 1 * (4 + 3 + 3 * 8) = 31 for the usage
-            # - EMB.constraints_opex_var(m, n::Reformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
+            # - EMB.constraints_opex_var(m, n::AbstractReformer, 𝒯ᴵⁿᵛ, modeltype::EnergyModel)
             exp_val = StrategicProfile([18, 31])
             @test all(
                 isapprox(value(m[:opex_var][n, t_inv]), exp_val[t_inv]; atol = TEST_ATOL)

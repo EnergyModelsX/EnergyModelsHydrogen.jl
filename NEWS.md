@@ -11,6 +11,12 @@
 
 * Clean-up of the package.
 
+### Bug fixes
+
+* The outer constructors of `SimpleHydrogenStorage` and `HydrogenStorage` accept any `Real` for the ratios and pressures and convert them to `Float64`.
+* The methods for creating the variables and constraints of a `Reformer` (`variables_node`, `create_node`, `constraints_opex_var`, the constraints of the unit commitment and ramping, and `ramp_disjunct`) are defined for an `AbstractReformer`, so that subtypes get them as well.
+* The binaries `elect_on_b` and `elect_stack_replace_b` of an `AbstractElectrolyzer` with investment data are no longer fixed to 0 in leading strategic periods that have an initial capacity.
+
 ### Tests
 
 * Restructured the test set with one file per abstract supertype.

@@ -390,6 +390,10 @@ end
         SimpleHydrogenStorage => (2.0, 20.0),
         HydrogenStorage => (2.0, 20.0, 30.0, 40.0, 150.0),
     )
+    args_back_int = Dict(
+        SimpleHydrogenStorage => (2, 20),
+        HydrogenStorage => (2, 20, 30, 40, 150),
+    )
 
     @testset "$(nameof(h2_stor_type))" for h2_stor_type ∈ h2_stor_types
         fnames = fieldnames(h2_stor_type)
@@ -401,6 +405,12 @@ end
         n_def = h2_stor_type{CyclicStrategic}(front..., back...)
         @test all(
             getproperty(n_def, field) == getproperty(n_ref, field)
+        for field ∈ fnames)
+
+        # Test that integer ratios and pressures are converted to the same node
+        n_int = h2_stor_type{CyclicStrategic}(front..., args_back_int[h2_stor_type]...)
+        @test all(
+            getproperty(n_int, field) == getproperty(n_ref, field)
         for field ∈ fnames)
     end
 end

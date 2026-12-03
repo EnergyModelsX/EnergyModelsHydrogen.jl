@@ -115,7 +115,7 @@ function EMB.create_node(m, n::AbstractElectrolyzer, 𝒯, 𝒫, modeltype::Ener
 end
 
 """
-    EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{Reformer}, 𝒯, modeltype::EnergyModel)
+    EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{<:AbstractReformer}, 𝒯, modeltype::EnergyModel)
 
 Creates the following additional variables for **ALL** reformer nodes:
 - `ref_off_b[n, t]` is a binary variable which is 1 if reformer `n` is in state `off` in
@@ -127,7 +127,7 @@ Creates the following additional variables for **ALL** reformer nodes:
 - `ref_shut_b[n, t]` is a binary variable which is 1 if reformer `n` is in state `shutdown`
   in operational period `t`.
 """
-function EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{Reformer}, 𝒯, modeltype::EnergyModel)
+function EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{<:AbstractReformer}, 𝒯, modeltype::EnergyModel)
     # Define the states and binary variables
     @variable(m, ref_off_b[𝒩ʳᵉᶠ, 𝒯], Bin)
     @variable(m, ref_start_b[𝒩ʳᵉᶠ, 𝒯], Bin)
@@ -136,9 +136,9 @@ function EMB.variables_node(m, 𝒩ʳᵉᶠ::Vector{Reformer}, 𝒯, modeltype::
 end
 
 """
-    EMB.create_node(m, n::Reformer, 𝒯, 𝒫, modeltype::EnergyModel)
+    EMB.create_node(m, n::AbstractReformer, 𝒯, 𝒫, modeltype::EnergyModel)
 
-Set all constraints for a `Reformer`.
+Set all constraints for an [`AbstractReformer`](@ref).
 
 It differs from the function for a standard [`RefNetworkNode`](@extref EnergyModelsBase.RefNetworkNode)
 node through both calling additional functions as well as for calculations within the function.
@@ -154,7 +154,7 @@ node through both calling additional functions as well as for calculations withi
 - [`constraints_opex_fixed`](@extref EnergyModelsBase.constraints_opex_fixed), and
 - [`constraints_opex_var`](@extref EnergyModelsBase.constraints_opex_var).
 """
-function EMB.create_node(m, n::Reformer, 𝒯, 𝒫, modeltype::EnergyModel)
+function EMB.create_node(m, n::AbstractReformer, 𝒯, 𝒫, modeltype::EnergyModel)
     # Declaration of the required subsets.
     𝒯ᴵⁿᵛ = strategic_periods(𝒯)
 

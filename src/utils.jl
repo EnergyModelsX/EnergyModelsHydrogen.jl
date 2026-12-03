@@ -176,9 +176,9 @@ The function utilizes the value of the field `cap` of the node.
     modeltype::AbstractInvestmentModel
 
 
-When the node has investment data, the function utilizes the value of the field
-`EMI.max_add` of the `AbstractInvData`. Otherwise, it uses as well the field `cap` of the
-node.
+When the node has investment data, the function fixes the variables in the leading periods
+in which neither `EMI.max_add` of the `AbstractInvData` nor the starting capacity
+`EMI.start_cap` is larger than 0. Otherwise, it uses as well the field `cap` of the node.
 """
 function fix_elect_on_b(m, n::AbstractElectrolyzer, 𝒯, 𝒫, modeltype::EnergyModel)
 
@@ -233,7 +233,7 @@ capacity_max(n::AbstractElectrolyzer, t_inv, modeltype::EnergyModel) =
 
 
 """
-    ramp_disjunct(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+    ramp_disjunct(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::EnergyModel)
 
 Function for calculating the disjunction contribution for the ramping constraints of a reformer.
 
@@ -249,7 +249,7 @@ When the node has investment data, the function utilizes the value of the field
 `EMI.max_installed` of the `AbstractInvData` for achieving tight bounds for the disjunction.
 Otherwise, it uses as well the field `cap` of the node.
 """
-function ramp_disjunct(m, n::Reformer, ref_pers::RefPeriods, modeltype::EnergyModel)
+function ramp_disjunct(m, n::AbstractReformer, ref_pers::RefPeriods, modeltype::EnergyModel)
     # Extract the values from the types
     t_prev = prev_op(ref_pers)
     t = current_op(ref_pers)

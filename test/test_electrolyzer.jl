@@ -1081,7 +1081,6 @@ end
             n, sink = get_nodes(case)[2:3]
             𝒯 = get_time_struct(case)
             𝒯ᴵⁿᵛ = strategic_periods(𝒯)
-            t_inv_1 = first(𝒯ᴵⁿᵛ)
 
             # Test that the capacity is installed in both strategic periods without
             # investments
@@ -1094,28 +1093,26 @@ end
                 isapprox(value(m[:cap_inst][n, t]), 5; atol = TEST_ATOL)
             for t ∈ 𝒯)
 
-            # FIXME: `fix_elect_on_b` fixes `elect_on_b` to 0 in Sp1 as it compares only
-            #        `max_add` with 0 and not the initial capacity. Replace the `exp_val`
-            #        of `elect_on_b` by `StrategicProfile([OperationalProfile([1, 1, 1, 0,
-            #        0]), OperationalProfile([1, 1, 1, 0, 0])])` once the initial capacity
-            #        is considered
+            # Test that the binaries are not fixed in Sp1 as the initial capacity exists
+            # and that the electrolyzer is on in the periods 1 to 3
             # - EMH.fix_elect_on_b(m, n::AbstractElectrolyzer, 𝒯::TimeStructure, 𝒫, modeltype::AbstractInvestmentModel)
+            @test all(!is_fixed(m[:elect_on_b][n, t]) for t ∈ 𝒯)
+            @test all(!is_fixed(m[:elect_stack_replace_b][n, t_inv]) for t_inv ∈ 𝒯ᴵⁿᵛ)
             exp_val = StrategicProfile([
-                OperationalProfile([0, 0, 0, 0, 0]),
+                OperationalProfile([1, 1, 1, 0, 0]),
                 OperationalProfile([1, 1, 1, 0, 0]),
             ])
             @test all(
                 isapprox(value(m[:elect_on_b][n, t]), exp_val[t]; atol = TEST_ATOL)
             for t ∈ 𝒯)
-            @test all(is_fixed(m[:elect_on_b][n, t]) for t ∈ t_inv_1)
             exp_val = StrategicProfile([
-                OperationalProfile([3.1, 3.1, 3.1, 3.1, 3.1]),
+                OperationalProfile([0, 0, 0, 3.1, 3.1]),
                 OperationalProfile([0, 0, 0, 3.1, 3.1]),
             ])
             @test all(
                 isapprox(value(m[:sink_deficit][sink, t]), exp_val[t]; atol = TEST_ATOL)
             for t ∈ 𝒯)
-            @test objective_value(m) ≈ -((50 * 3.1 * 800 + 10) * 1 + 98010 * 2)
+            @test objective_value(m) ≈ -(98010 * 1 + 98010 * 2)
         end
     end
 end

@@ -41,13 +41,12 @@ function EMH.fix_elect_on_b(m, n::EMH.AbstractElectrolyzer, 𝒯, 𝒫, modeltyp
     # Fixing the value to 0 if it is not possible to add capacity beforehand
     cap_bool = true
     if EMI.has_investment(n)
-        tmp_max_add = EMI.max_add(EMI.investment_data(n, :cap))
+        inv_data = EMI.investment_data(n, :cap)
+        tmp_max_add = EMI.max_add(inv_data)
         for t_inv ∈ 𝒯ᴵⁿᵛ
             if cap_bool &&
-                (
-                    (EMI.has_investment(n) && tmp_max_add[t_inv] == 0) ||
-                    (!EMI.has_investment(n) && capacity(n, t_inv) == 0)
-                )
+                tmp_max_add[t_inv] == 0 &&
+                EMI.start_cap(n, t_inv, inv_data, :cap) == 0
                 JuMP.fix(m[:elect_stack_replace_b][n, t_inv], 0)
                 set_start_value(m[:elect_stack_replace_b][n, t_inv], 0)
                 for t ∈ t_inv
@@ -98,7 +97,7 @@ function EMH.capacity_max(n::EMH.AbstractElectrolyzer, t_inv, modeltype::Abstrac
     return cap
 end
 
-function EMH.ramp_disjunct(m, n::Reformer, ref_pers::EMH.RefPeriods, modeltype::AbstractInvestmentModel)
+function EMH.ramp_disjunct(m, n::EMH.AbstractReformer, ref_pers::EMH.RefPeriods, modeltype::AbstractInvestmentModel)
     # Extract the values from the types
     t_prev = EMH.prev_op(ref_pers)
     t = EMH.current_op(ref_pers)
