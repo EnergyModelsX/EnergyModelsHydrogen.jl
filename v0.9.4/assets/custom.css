@@ -1,0 +1,7 @@
+/* Bold labels within table cells, e.g., "Kind:" and "Optional:" in the field tables, are
+   rendered as bullet points on separate lines. The Markdown parser does not allow line
+   breaks or lists in table cells. */
+#documenter-page table td strong::before {
+    content: "\A\2022  ";
+    white-space: pre;
+}
