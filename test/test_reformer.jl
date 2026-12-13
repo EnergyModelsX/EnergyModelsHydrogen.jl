@@ -916,3 +916,138 @@ end
         end
     end
 end
+
+# Test that a `Reformer` can be read from and written to input files
+@testset "Input processing" begin
+    @testset "Reading" begin
+        # Create the case data
+        case, modeltype = ref_case()
+        𝒯 = get_time_struct(case)
+        case_data = EMInp.CaseData(𝒯, get_products(case), modeltype)
+        n_ref = get_nodes(case)[2]
+        fnames = fieldnames(Reformer)
+        inp_ext = Base.get_extension(EMH, :EMInpExt)
+
+        # Test that the node is created with the values of the case and `RampNone` if the
+        # ramping type is not given
+        # - EMInp.create_single_node(node_type::Type{Reformer}, id, node_data::Dict, case_data::AbstractCaseData, storyline::AbstractStoryline, modeltype::EnergyModel)
+        # - EMInpExt.get_load_limits(node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        # - EMInpExt.get_commit_parameters(str::String, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        node_data = Dict(
+            "type" => "Reformer",
+            "capacity" => 4,
+            "OPEX_variable" => 1,
+            "OPEX_fixed" => 0,
+            "input" => Dict("CH₄" => 1.25),
+            "output" => Dict("H₂" => 1),
+            "load_limits_type" => "LoadLimits",
+            "minimum_load" => 0.25,
+            "maximum_load" => 1.0,
+            "commit_startup_OPEX" => 0.5,
+            "commit_startup_time" => 2,
+            "commit_shutdown_OPEX" => 0.25,
+            "commit_shutdown_time" => 1,
+            "commit_offline_OPEX" => 0.125,
+            "commit_offline_time" => 2,
+        )
+        args = ("reformer", node_data, case_data, BaseStoryline(), modeltype)
+        n = EMInp.create_single_node(EMInp.NODE_MAP["Reformer"], args...)
+        @test all(getproperty(n, field) == getproperty(n_ref, field) for field ∈ fnames)
+
+        # Test that the ramping parameters are created from the given fields, the
+        # directional limits of `RampBi` only if both are given, and of `RampUp` and
+        # `RampDown` before `ramp_limit`
+        # - EMInp.create_single_node(node_type::Type{Reformer}, id, node_data::Dict, case_data::AbstractCaseData, storyline::AbstractStoryline, modeltype::EnergyModel)
+        # - EMInpExt.get_ramp_parameters(_::Type{RampBi}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        # - EMInpExt.get_ramp_parameters(_::Type{RampUp}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        # - EMInpExt.get_ramp_parameters(_::Type{RampDown}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        # - EMInpExt.get_ramp_parameters(_::Type{RampNone}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        read_ramp(ramp_type, ramp_data) = EMH.ramp_limit(
+            EMInp.create_single_node(
+                EMInp.NODE_MAP["Reformer"],
+                "reformer",
+                merge(node_data, Dict("ramp_parameter_type" => ramp_type), ramp_data),
+                case_data,
+                BaseStoryline(),
+                modeltype,
+            ),
+        )
+        @test read_ramp("RampBi", Dict("ramp_limit" => 0.1)) == RampBi(FixedProfile(0.1))
+        ramp_data = Dict("ramp_limit" => 0.1, "ramp_limit_up" => 0.2)
+        @test read_ramp("RampBi", ramp_data) == RampBi(FixedProfile(0.1))
+        ramp_data = Dict("ramp_limit_up" => 0.2, "ramp_limit_down" => 0.3)
+        @test read_ramp("RampBi", ramp_data) == RampBi(FixedProfile(0.2), FixedProfile(0.3))
+        @test read_ramp("RampUp", Dict("ramp_limit" => 0.1)) == RampUp(FixedProfile(0.1))
+        ramp_data = Dict("ramp_limit" => 0.1, "ramp_limit_up" => 0.2)
+        @test read_ramp("RampUp", ramp_data) == RampUp(FixedProfile(0.2))
+        @test read_ramp("RampDown", Dict("ramp_limit" => 0.1)) == RampDown(FixedProfile(0.1))
+        ramp_data = Dict("ramp_limit" => 0.1, "ramp_limit_down" => 0.3)
+        @test read_ramp("RampDown", ramp_data) == RampDown(FixedProfile(0.3))
+        @test read_ramp("RampNone", Dict{String,Any}()) == RampNone()
+
+        # Test that missing ramping limits result in an error
+        # - EMInpExt.get_ramp_parameters(_::Type{RampBi}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        # - EMInpExt.get_ramp_parameters(_::Type{RampUp}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        # - EMInpExt.get_ramp_parameters(_::Type{RampDown}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        args = ("", 𝒯, BaseStoryline())
+        msg =
+            "The ramping type `RampBi` requires either the field `ramp_limit` or both " *
+            "fields `ramp_limit_up` and `ramp_limit_down`."
+        ramp_data = Dict("ramp_limit_up" => 0.1)
+        @test_throws ArgumentError(msg) inp_ext.get_ramp_parameters(RampBi, ramp_data, args...)
+        msg =
+            "The ramping type `RampUp` requires either the field `ramp_limit` or the " *
+            "field `ramp_limit_up`."
+        ramp_data = Dict("ramp_limit_down" => 0.1)
+        @test_throws ArgumentError(msg) inp_ext.get_ramp_parameters(RampUp, ramp_data, args...)
+        msg =
+            "The ramping type `RampDown` requires either the field `ramp_limit` or the " *
+            "field `ramp_limit_down`."
+        ramp_data = Dict("ramp_limit_up" => 0.1)
+        @test_throws ArgumentError(msg) inp_ext.get_ramp_parameters(RampDown, ramp_data, args...)
+
+        # Test that load limits of different number types are promoted to a common type
+        # - EMInpExt.get_load_limits(_::Type{LoadLimits}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        load_data = Dict("minimum_load" => 0, "maximum_load" => 1.0)
+        @test inp_ext.get_load_limits(LoadLimits, load_data, args...) == LoadLimits(0.0, 1.0)
+    end
+
+    @testset "Writing - $(nameof(typeof(ramp_limit)))" for ramp_limit ∈ [
+        RampBi(FixedProfile(0.2), FixedProfile(0.3)),
+        RampUp(FixedProfile(0.2)),
+        RampDown(FixedProfile(0.3)),
+        RampNone(),
+    ]
+        # Write the input files of the case and read them again
+        case, modeltype = ref_case(; ramp_limit)
+        𝒯 = get_time_struct(case)
+        dir = mktempdir()
+        casename = "case_ref"
+        create_input_files(case, modeltype, dir; casename, profile_threshold = 3)
+        case_inp, _ = setup_case(dir, OperationalModel, 𝒯, BaseCase(casename))
+        n = only(filter(n -> isa(n, Reformer), get_nodes(case_inp)))
+        n_ref = get_nodes(case)[2]
+
+        # Test that the node is read with the values of the case
+        # - EMInp.add_additional_fields!(map::OrderedDict{String,Any}, node::EMH.AbstractReformer)
+        # - EMInp.add_additional_fields!(map::OrderedDict{String,Any}, ::RampDown)
+        # - EMInp.add_additional_fields!(map::OrderedDict{String,Any}, ::RampUp)
+        # - EMInp.add_additional_fields!(map::OrderedDict{String,Any}, ::RampBi)
+        @test capacity(n) == capacity(n_ref)
+        @test opex_var(n) == opex_var(n_ref)
+        @test opex_fixed(n) == opex_fixed(n_ref)
+        @test issetequal(inputs(n), inputs(n_ref))
+        @test all(inputs(n, p) == inputs(n_ref, p) for p ∈ inputs(n_ref))
+        @test issetequal(outputs(n), outputs(n_ref))
+        @test all(outputs(n, p) == outputs(n_ref, p) for p ∈ outputs(n_ref))
+        @test isempty(node_data(n))
+        @test n.load_limits == n_ref.load_limits
+        @test EMH.opex_startup(n) == EMH.opex_startup(n_ref)
+        @test EMH.time_startup(n) == EMH.time_startup(n_ref)
+        @test EMH.opex_shutdown(n) == EMH.opex_shutdown(n_ref)
+        @test EMH.time_shutdown(n) == EMH.time_shutdown(n_ref)
+        @test EMH.opex_off(n) == EMH.opex_off(n_ref)
+        @test EMH.time_off(n) == EMH.time_off(n_ref)
+        @test EMH.ramp_limit(n) == ramp_limit
+    end
+end

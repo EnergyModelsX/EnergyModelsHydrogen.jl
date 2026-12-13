@@ -1099,3 +1099,64 @@ end
         end
     end
 end
+
+# Test that the `AbstractElectrolyzer` types can be read from and written to input files
+@testset "Input processing" begin
+    @testset "Reading - $(nameof(elec_type))" for elec_type ∈ elec_types
+        # Create the case data
+        case, modeltype = elec_case(; elec_type)
+        case_data = EMInp.CaseData(get_time_struct(case), get_products(case), modeltype)
+        n_ref = get_nodes(case)[2]
+        fnames = fieldnames(elec_type)
+
+        # Test that the node is created with the values of the case
+        # - EMInp.create_single_node(node_type::Union{Type{SimpleElectrolyzer},Type{Electrolyzer}}, id, node_data::Dict, case_data::AbstractCaseData, storyline::AbstractStoryline, modeltype::EnergyModel)
+        # - EMInpExt.get_load_limits(node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        # - EMInpExt.get_load_limits(_::Type{LoadLimits}, node_data::Dict, dir_data::String, 𝒯::TimeStructure, storyline::AbstractStoryline)
+        node_data = Dict(
+            "type" => String(nameof(elec_type)),
+            "capacity" => 10,
+            "OPEX_variable" => 5,
+            "OPEX_fixed" => 2,
+            "input" => Dict("Power" => 1),
+            "output" => Dict("H₂" => 0.62),
+            "load_limits_type" => "LoadLimits",
+            "minimum_load" => 0.25,
+            "maximum_load" => 1.0,
+            "degradation_rate" => 10,
+            "stack_replacement_cost" => 1e6,
+            "stack_lifetime" => 60000,
+        )
+        args = ("electrolyzer", node_data, case_data, BaseStoryline(), modeltype)
+        n = EMInp.create_single_node(EMInp.NODE_MAP[node_data["type"]], args...)
+        @test typeof(n) == typeof(n_ref)
+        @test all(getproperty(n, field) == getproperty(n_ref, field) for field ∈ fnames)
+    end
+
+    @testset "Writing - $(nameof(elec_type))" for elec_type ∈ elec_types
+        # Write the input files of the case and read them again
+        case, modeltype = elec_case(; elec_type)
+        𝒯 = get_time_struct(case)
+        dir = mktempdir()
+        casename = "case_elec"
+        create_input_files(case, modeltype, dir; casename, profile_threshold = 3)
+        case_inp, _ = setup_case(dir, OperationalModel, 𝒯, BaseCase(casename))
+        n = only(filter(n -> isa(n, elec_type), get_nodes(case_inp)))
+        n_ref = get_nodes(case)[2]
+
+        # Test that the node is read with the values of the case
+        # - EMInp.add_additional_fields!(map::OrderedDict{String,Any}, ::EMH.AbstractElectrolyzer)
+        @test capacity(n) == capacity(n_ref)
+        @test opex_var(n) == opex_var(n_ref)
+        @test opex_fixed(n) == opex_fixed(n_ref)
+        @test issetequal(inputs(n), inputs(n_ref))
+        @test all(inputs(n, p) == inputs(n_ref, p) for p ∈ inputs(n_ref))
+        @test issetequal(outputs(n), outputs(n_ref))
+        @test all(outputs(n, p) == outputs(n_ref, p) for p ∈ outputs(n_ref))
+        @test isempty(node_data(n))
+        @test n.load_limits == n_ref.load_limits
+        @test EMH.degradation_rate(n) == EMH.degradation_rate(n_ref)
+        @test EMH.stack_replacement_cost(n) == EMH.stack_replacement_cost(n_ref)
+        @test EMH.stack_lifetime(n) == EMH.stack_lifetime(n_ref)
+    end
+end

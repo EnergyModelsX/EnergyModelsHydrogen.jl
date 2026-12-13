@@ -757,3 +757,76 @@ end
         @test objective_value(m) ≈ -(2 * 611 + 3 * 993 + 7500) atol = TEST_ATOL
     end
 end
+
+# Test that the `AbstractH2Storage` types can be read from and written to input files
+@testset "Input processing" begin
+    @testset "Reading - $(nameof(h2_stor_type))" for h2_stor_type ∈ h2_stor_types
+        # Create the case data
+        case, modeltype = h2_stor_case(; h2_stor_type)
+        case_data = EMInp.CaseData(get_time_struct(case), get_products(case), modeltype)
+        n_ref = get_nodes(case)[3]
+        fnames = fieldnames(h2_stor_type)
+
+        # Test that the node is created with the values of the case
+        # - EMInp.create_single_node(node_type::Type{SimpleHydrogenStorage}, id, node_data::Dict, case_data::AbstractCaseData, storyline::AbstractStoryline, modeltype::EnergyModel)
+        # - EMInp.create_single_node(node_type::Type{HydrogenStorage}, id, node_data::Dict, case_data::AbstractCaseData, storyline::AbstractStoryline, modeltype::EnergyModel)
+        node_data = Dict(
+            "type" => String(nameof(h2_stor_type)),
+            "storage_behavior" => "CyclicStrategic",
+            "charge_parameters_type" => "StorCapOpexVar",
+            "charge_capacity" => 5,
+            "charge_OPEX_variable" => 1,
+            "level_parameters_type" => "StorCap",
+            "level_capacity" => 10,
+            "resource_stored" => "H₂",
+            "discharge_to_charge" => 2.0,
+            "level_to_charge" => 2.0,
+        )
+        if h2_stor_type == SimpleHydrogenStorage
+            node_data["input"] = Dict("H₂" => 1, "Power" => 0.01)
+            node_data["output"] = Dict("H₂" => 1)
+        else
+            node_data["resource_electricity"] = "Power"
+            node_data["pressure_minimum"] = 30.0
+            node_data["pressure_charge"] = 30.0
+            node_data["pressure_maximum"] = 150.0
+        end
+        args = ("storage", node_data, case_data, BaseStoryline(), modeltype)
+        n = EMInp.create_single_node(EMInp.NODE_MAP[node_data["type"]], args...)
+        @test typeof(n) == typeof(n_ref)
+        @test all(getproperty(n, field) == getproperty(n_ref, field) for field ∈ fnames)
+    end
+
+    @testset "Writing - $(nameof(h2_stor_type))" for h2_stor_type ∈ h2_stor_types
+        # Write the input files of the case and read them again
+        case, modeltype = h2_stor_case(; h2_stor_type)
+        𝒯 = get_time_struct(case)
+        dir = mktempdir()
+        casename = "case_h2_stor"
+        create_input_files(case, modeltype, dir; casename, profile_threshold = 3)
+        case_inp, _ = setup_case(dir, OperationalModel, 𝒯, BaseCase(casename))
+        n = only(filter(n -> isa(n, h2_stor_type), get_nodes(case_inp)))
+        n_ref = get_nodes(case)[3]
+
+        # Test that the node is read with the storage behavior and the values of the case
+        # - EMInp.add_additional_fields!(map::OrderedDict{String,Any}, ::SimpleHydrogenStorage)
+        # - EMInp.input_map(node::HydrogenStorage)
+        @test typeof(n) == typeof(n_ref)
+        @test charge(n) == charge(n_ref)
+        @test level(n) == level(n_ref)
+        @test storage_resource(n) == storage_resource(n_ref)
+        @test issetequal(inputs(n), inputs(n_ref))
+        @test all(inputs(n, p) == inputs(n_ref, p) for p ∈ inputs(n_ref))
+        @test issetequal(outputs(n), outputs(n_ref))
+        @test all(outputs(n, p) == outputs(n_ref, p) for p ∈ outputs(n_ref))
+        @test isempty(node_data(n))
+        @test EMH.discharge_charge(n) == EMH.discharge_charge(n_ref)
+        @test EMH.level_charge(n) == EMH.level_charge(n_ref)
+        if h2_stor_type == HydrogenStorage
+            @test EMH.electricity_resource(n) == EMH.electricity_resource(n_ref)
+            @test EMH.p_min(n) == EMH.p_min(n_ref)
+            @test EMH.p_charge(n) == EMH.p_charge(n_ref)
+            @test EMH.p_max(n) == EMH.p_max(n_ref)
+        end
+    end
+end

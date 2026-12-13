@@ -1,0 +1,11 @@
+#metadata: electricity price of the electrolyzer example
+#metadata: invented values, low prices in the night and high prices in the evening
+#metadata: same values in all strategic periods
+#metadata: EUR/MWh
+op,val
+1,20
+2,15
+3,40
+4,55
+5,90
+6,60

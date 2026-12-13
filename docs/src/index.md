@@ -50,6 +50,7 @@ Depth = 1
 ```@contents
 Pages = [
     "how-to/contribute.md",
+    "how-to/use_input_files.md",
 ]
 Depth = 1
 ```

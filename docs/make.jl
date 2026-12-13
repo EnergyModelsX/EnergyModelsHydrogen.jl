@@ -1,6 +1,7 @@
 using Documenter
 using DocumenterInterLinks
 using EnergyModelsBase
+using EnergyModelsInputs
 using EnergyModelsInvestments
 using EnergyModelsHydrogen
 using TimeStruct
@@ -25,6 +26,7 @@ links = InterLinks(
     "TimeStruct" => "https://sintefore.github.io/TimeStruct.jl/stable/",
     "EnergyModelsBase" => "https://energymodelsx.github.io/EnergyModelsBase.jl/stable/",
     "EnergyModelsInvestments" => "https://energymodelsx.github.io/EnergyModelsInvestments.jl/stable/",
+    "EnergyModelsInputs" => "https://energymodelsx.github.io/EnergyModelsInputs.jl/stable/",
 )
 
 makedocs(
@@ -34,11 +36,14 @@ makedocs(
         isdefined(Base, :get_extension) ?
         Base.get_extension(EMH, :EMIExt) :
         EMH.EMIExt,
+        isdefined(Base, :get_extension) ?
+        Base.get_extension(EMH, :EMInpExt) :
+        EMH.EMInpExt,
     ],
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", "false") == "true",
         edit_link = "main",
-        assets = String[],
+        assets = ["assets/custom.css"],
         ansicolor = true,
     ),
     pages = [
@@ -55,6 +60,7 @@ makedocs(
         ],
         "How to" => Any[
             "Contribute to EnergyModelsHydrogen" => "how-to/contribute.md",
+            "Use input files" => "how-to/use_input_files.md",
         ],
         "Auxiliary functions" => Any[
             "Linear reformulation" => "aux-fun/lin-reform.md",
@@ -67,6 +73,7 @@ makedocs(
                 "library/internals/methods-fields.md",
                 "library/internals/methods-EMH.md",
                 "library/internals/methods-EMB.md",
+                "library/internals/reference-EMInpExt.md",
             ],
         ]
     ],

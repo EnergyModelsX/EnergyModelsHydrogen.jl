@@ -72,6 +72,8 @@ The standard fields are given as:
   Constraints are only created when required by the composite type.\
   All values have to be in range ``[0,1]``.
 
+The fields in input files are described in the Section *[`Reformer`](@ref how_to-inp-ref)* of the page on input files.
+
 ## [Mathematical description](@id nodes-ref-math)
 
 In the following mathematical equations, we use the name for variables and functions used in the model.

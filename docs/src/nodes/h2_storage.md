@@ -111,6 +111,8 @@ Both nodes have the following fields:
     The charging pressure `p_charge` has to be smaller than the maximum pressure `p_max`.
     If no compression is required, it is beneficial to use a [`SimpleHydrogenStorage`](@ref) without an electricity input instead.
 
+The fields in input files are described in the Sections *[`SimpleHydrogenStorage`](@ref how_to-inp-h2_storage-simple)* and *[`HydrogenStorage`](@ref how_to-inp-h2_storage-h2_storage)* of the page on input files.
+
 ## [Mathematical description](@id nodes-h2_storage-math)
 
 In the following mathematical equations, we use the name for variables and functions used in the model.
